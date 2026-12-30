@@ -1,0 +1,151 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Which devices take part?",
+        "description": "SimBright learns how you use these devices and imitates that when nobody is home.",
+        "data": {
+          "devices": "Devices",
+          "persons": "Residents"
+        },
+        "data_description": {
+          "devices": "Lights, covers, TVs, speakers and switches. Do not pick a switch that controls a heater, cooking appliance, pump or anything else that should not run unattended.",
+          "persons": "When all of them are away, the simulation starts by itself. Leave empty to start it only by hand."
+        }
+      },
+      "behavior": {
+        "title": "How should the simulation behave?",
+        "data": {
+          "away_delay": "Start after everyone has been away for",
+          "linger": "After coming home, turn off after",
+          "variation": "Variation in the times",
+          "wake": "Getting up",
+          "bedtime": "Going to bed"
+        },
+        "data_description": {
+          "away_delay": "A short delay also covers an evening out.",
+          "linger": "Lights and TVs the simulation turned on go off then, except those you have used yourself. Covers stay as they are.",
+          "variation": "How many minutes earlier or later than learned something may happen.",
+          "wake": "Only used while nothing has been learned yet.",
+          "bedtime": "Only used while nothing has been learned yet."
+        }
+      },
+      "player": {
+        "title": "{player}",
+        "description": "Everything is optional. If left empty, SimBright uses the volume, source and channel it has learned.",
+        "data": {
+          "media": "Play this",
+          "source": "Source or app",
+          "volume": "Volume",
+          "on_entity": "Turn on through"
+        },
+        "data_description": {
+          "media": "First pick the same player, then a channel, playlist or file. It starts again when it ends.",
+          "source": "The name the player itself uses.",
+          "volume": "Leave empty for the learned volume.",
+          "on_entity": "Only needed if Home Assistant cannot turn the device on by itself. For example a script or a Wake on LAN switch."
+        }
+      }
+    },
+    "error": {
+      "no_devices": "Pick at least one device.",
+      "other_player": "For the media, pick the same player as this screen is about."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Which devices take part?",
+        "description": "SimBright learns how you use these devices and imitates that when nobody is home.",
+        "data": {
+          "devices": "Devices",
+          "persons": "Residents"
+        },
+        "data_description": {
+          "devices": "Lights, covers, TVs, speakers and switches. Do not pick a switch that controls a heater, cooking appliance, pump or anything else that should not run unattended.",
+          "persons": "When all of them are away, the simulation starts by itself. Leave empty to start it only by hand."
+        }
+      },
+      "behavior": {
+        "title": "How should the simulation behave?",
+        "data": {
+          "away_delay": "Start after everyone has been away for",
+          "linger": "After coming home, turn off after",
+          "variation": "Variation in the times",
+          "wake": "Getting up",
+          "bedtime": "Going to bed"
+        },
+        "data_description": {
+          "away_delay": "A short delay also covers an evening out.",
+          "linger": "Lights and TVs the simulation turned on go off then, except those you have used yourself. Covers stay as they are.",
+          "variation": "How many minutes earlier or later than learned something may happen.",
+          "wake": "Only used while nothing has been learned yet.",
+          "bedtime": "Only used while nothing has been learned yet."
+        }
+      },
+      "player": {
+        "title": "{player}",
+        "description": "Everything is optional. If left empty, SimBright uses the volume, source and channel it has learned.",
+        "data": {
+          "media": "Play this",
+          "source": "Source or app",
+          "volume": "Volume",
+          "on_entity": "Turn on through"
+        },
+        "data_description": {
+          "media": "First pick the same player, then a channel, playlist or file. It starts again when it ends.",
+          "source": "The name the player itself uses.",
+          "volume": "Leave empty for the learned volume.",
+          "on_entity": "Only needed if Home Assistant cannot turn the device on by itself. For example a script or a Wake on LAN switch."
+        }
+      }
+    },
+    "error": {
+      "no_devices": "Pick at least one device.",
+      "other_player": "For the media, pick the same player as this screen is about."
+    }
+  },
+  "entity": {
+    "switch": {
+      "simulation": {
+        "name": "Simulation"
+      },
+      "auto_start": {
+        "name": "Start automatically"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "learning": "Learning",
+          "ready": "Ready",
+          "simulating": "Simulating"
+        }
+      },
+      "learned_days": {
+        "name": "Learned days"
+      },
+      "next_action": {
+        "name": "Next action"
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "SimBright is not loaded."
+    }
+  },
+  "services": {
+    "preview": {
+      "name": "Preview a day",
+      "description": "Shows what a simulated day would look like, without switching anything. Every preview is different.",
+      "fields": {
+        "date": {
+          "name": "Date",
+          "description": "Tomorrow by default."
+        }
+      }
+    }
+  }
+}

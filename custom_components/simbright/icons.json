@@ -1,0 +1,14 @@
+{
+  "entity": {
+    "switch": {
+      "simulation": {"default": "mdi:home-off-outline", "state": {"on": "mdi:home-lightbulb"}},
+      "auto_start": {"default": "mdi:home-export-outline"}
+    },
+    "sensor": {
+      "status": {"default": "mdi:home-search-outline", "state": {"simulating": "mdi:home-lightbulb"}},
+      "learned_days": {"default": "mdi:calendar-check"},
+      "next_action": {"default": "mdi:clock-outline"}
+    }
+  },
+  "services": {"preview": {"service": "mdi:calendar-search"}}
+}

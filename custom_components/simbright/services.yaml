@@ -1,0 +1,6 @@
+preview:
+  fields:
+    date:
+      required: false
+      selector:
+        date:

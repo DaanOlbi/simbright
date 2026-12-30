@@ -1,0 +1,151 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Welke toestellen doen mee?",
+        "description": "SimBright leert hoe je deze toestellen gebruikt en bootst dat na als er niemand thuis is.",
+        "data": {
+          "devices": "Toestellen",
+          "persons": "Bewoners"
+        },
+        "data_description": {
+          "devices": "Lampen, rolluiken, tv's, speakers en schakelaars. Kies geen schakelaar van een verwarmingstoestel, kooktoestel, pomp of iets anders dat niet zonder toezicht mag werken.",
+          "persons": "Zijn zij allemaal weg, dan start de simulatie vanzelf. Laat leeg om enkel zelf te starten."
+        }
+      },
+      "behavior": {
+        "title": "Hoe gedraagt de simulatie zich?",
+        "data": {
+          "away_delay": "Starten nadat iedereen zo lang weg is",
+          "linger": "Na thuiskomst doven na",
+          "variation": "Speling op de tijden",
+          "wake": "Opstaan",
+          "bedtime": "Slapengaan"
+        },
+        "data_description": {
+          "away_delay": "Kort is ook goed voor een avondje uit.",
+          "linger": "Lampen en tv's die de simulatie aanzette, gaan dan uit, behalve wat je intussen zelf schakelde. Rolluiken blijven staan.",
+          "variation": "Hoeveel minuten vroeger of later iets mag gebeuren dan geleerd.",
+          "wake": "Enkel gebruikt zolang er nog niets geleerd is.",
+          "bedtime": "Enkel gebruikt zolang er nog niets geleerd is."
+        }
+      },
+      "player": {
+        "title": "{player}",
+        "description": "Alles is optioneel. Laat je alles leeg, dan gebruikt SimBright het volume, de bron en de zender die het geleerd heeft.",
+        "data": {
+          "media": "Dit afspelen",
+          "source": "Bron of app",
+          "volume": "Volume",
+          "on_entity": "Aanzetten via"
+        },
+        "data_description": {
+          "media": "Kies eerst dezelfde speler en daarna een zender, afspeellijst of bestand. Is het gedaan, dan begint het opnieuw.",
+          "source": "De naam zoals de speler ze zelf gebruikt.",
+          "volume": "Laat leeg voor het geleerde volume.",
+          "on_entity": "Enkel nodig als Home Assistant het toestel niet zelf kan aanzetten. Bijvoorbeeld een script of een schakelaar voor Wake on LAN."
+        }
+      }
+    },
+    "error": {
+      "no_devices": "Kies minstens één toestel.",
+      "other_player": "Kies bij de media dezelfde speler als waarvoor dit scherm geldt."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Welke toestellen doen mee?",
+        "description": "SimBright leert hoe je deze toestellen gebruikt en bootst dat na als er niemand thuis is.",
+        "data": {
+          "devices": "Toestellen",
+          "persons": "Bewoners"
+        },
+        "data_description": {
+          "devices": "Lampen, rolluiken, tv's, speakers en schakelaars. Kies geen schakelaar van een verwarmingstoestel, kooktoestel, pomp of iets anders dat niet zonder toezicht mag werken.",
+          "persons": "Zijn zij allemaal weg, dan start de simulatie vanzelf. Laat leeg om enkel zelf te starten."
+        }
+      },
+      "behavior": {
+        "title": "Hoe gedraagt de simulatie zich?",
+        "data": {
+          "away_delay": "Starten nadat iedereen zo lang weg is",
+          "linger": "Na thuiskomst doven na",
+          "variation": "Speling op de tijden",
+          "wake": "Opstaan",
+          "bedtime": "Slapengaan"
+        },
+        "data_description": {
+          "away_delay": "Kort is ook goed voor een avondje uit.",
+          "linger": "Lampen en tv's die de simulatie aanzette, gaan dan uit, behalve wat je intussen zelf schakelde. Rolluiken blijven staan.",
+          "variation": "Hoeveel minuten vroeger of later iets mag gebeuren dan geleerd.",
+          "wake": "Enkel gebruikt zolang er nog niets geleerd is.",
+          "bedtime": "Enkel gebruikt zolang er nog niets geleerd is."
+        }
+      },
+      "player": {
+        "title": "{player}",
+        "description": "Alles is optioneel. Laat je alles leeg, dan gebruikt SimBright het volume, de bron en de zender die het geleerd heeft.",
+        "data": {
+          "media": "Dit afspelen",
+          "source": "Bron of app",
+          "volume": "Volume",
+          "on_entity": "Aanzetten via"
+        },
+        "data_description": {
+          "media": "Kies eerst dezelfde speler en daarna een zender, afspeellijst of bestand. Is het gedaan, dan begint het opnieuw.",
+          "source": "De naam zoals de speler ze zelf gebruikt.",
+          "volume": "Laat leeg voor het geleerde volume.",
+          "on_entity": "Enkel nodig als Home Assistant het toestel niet zelf kan aanzetten. Bijvoorbeeld een script of een schakelaar voor Wake on LAN."
+        }
+      }
+    },
+    "error": {
+      "no_devices": "Kies minstens één toestel.",
+      "other_player": "Kies bij de media dezelfde speler als waarvoor dit scherm geldt."
+    }
+  },
+  "entity": {
+    "switch": {
+      "simulation": {
+        "name": "Simulatie"
+      },
+      "auto_start": {
+        "name": "Automatisch starten"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "learning": "Leert",
+          "ready": "Klaar",
+          "simulating": "Bootst na"
+        }
+      },
+      "learned_days": {
+        "name": "Geleerde dagen"
+      },
+      "next_action": {
+        "name": "Volgende actie"
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "SimBright is niet geladen."
+    }
+  },
+  "services": {
+    "preview": {
+      "name": "Voorbeeld van een dag",
+      "description": "Toont hoe een nagebootste dag eruit zou zien, zonder iets te schakelen. Elke keer is anders.",
+      "fields": {
+        "date": {
+          "name": "Datum",
+          "description": "Standaard morgen."
+        }
+      }
+    }
+  }
+}

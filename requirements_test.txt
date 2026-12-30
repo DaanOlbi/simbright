@@ -1,0 +1,3 @@
+# habluetooth 10 past nog niet bij de testplugin van Home Assistant.
+pytest-homeassistant-custom-component==0.13.375
+habluetooth<10
