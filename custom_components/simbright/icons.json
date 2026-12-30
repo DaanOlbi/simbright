@@ -10,5 +10,8 @@
       "next_action": {"default": "mdi:clock-outline"}
     }
   },
-  "services": {"preview": {"service": "mdi:calendar-search"}}
+  "services": {
+    "preview": {"service": "mdi:calendar-search"},
+    "forget": {"service": "mdi:calendar-remove"}
+  }
 }

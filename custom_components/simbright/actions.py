@@ -12,7 +12,7 @@ from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, State
 from homeassistant.exceptions import HomeAssistantError
 
-from .const import CONF_MEDIA, CONF_ON_ENTITY, CONF_SOURCE, CONF_VOLUME
+from .const import CONF_BRIGHTNESS, CONF_MEDIA, CONF_ON_ENTITY, CONF_SOURCE, CONF_VOLUME
 from .learner import read_state
 
 _LOGGER = logging.getLogger(__name__)
@@ -39,24 +39,26 @@ def _features(state: State) -> int:
 
 
 async def async_apply(
-    hass: HomeAssistant, entity_id: str, on: bool, extra: dict[str, Any], player: dict[str, Any]
+    hass: HomeAssistant, entity_id: str, on: bool, extra: dict[str, Any], settings: dict[str, Any]
 ) -> bool:
     """Schakel een toestel. Geeft terug of er iets veranderde."""
     state = hass.states.get(entity_id)
     domain = entity_id.partition(".")[0]
     # Een tv in diepe stand-by is vaak onbereikbaar, maar soms wel nog te wekken.
-    wakeable = domain == "media_player" and on and player.get(CONF_ON_ENTITY)
+    wakeable = domain == "media_player" and on and settings.get(CONF_ON_ENTITY)
     if domain == "media_player" and not on and not _awake(state):
         return False
     if state is None or (state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN) and not wakeable):
         raise ActionError("niet bereikbaar")
     try:
         if domain == "media_player":
-            return await _media(hass, state, on, extra, player)
+            return await _media(hass, state, on, extra, settings)
         now = read_state(state)
         if domain == "cover":
             return await _cover(hass, state, on, extra, now)
         level = extra.get("b")
+        if domain == "light" and (fixed := settings.get(CONF_BRIGHTNESS)):
+            level = max(1, round(fixed * 2.55))
         if (
             now
             and now[0] == on
@@ -101,7 +103,7 @@ def _awake(state: State | None) -> bool:
 
 
 async def _media(
-    hass: HomeAssistant, state: State, on: bool, extra: dict[str, Any], player: dict[str, Any]
+    hass: HomeAssistant, state: State, on: bool, extra: dict[str, Any], settings: dict[str, Any]
 ) -> bool:
     entity_id = state.entity_id
     features = _features(state)
@@ -119,21 +121,21 @@ async def _media(
 
     was_awake = _awake(state)
     if not was_awake:
-        await _wake(hass, state, player)
+        await _wake(hass, state, settings)
         state = hass.states.get(entity_id) or state
         features = _features(state)
 
-    volume = player.get(CONF_VOLUME)
+    volume = settings.get(CONF_VOLUME)
     level = volume / 100 if volume is not None else extra.get("v")
     if level is not None and features & MediaPlayerEntityFeature.VOLUME_SET:
         await _call(hass, "media_player", "volume_set", entity_id, volume_level=level)
 
-    media = player.get(CONF_MEDIA)
-    source = player.get(CONF_SOURCE) or (None if media else extra.get("s"))
+    media = settings.get(CONF_MEDIA)
+    source = settings.get(CONF_SOURCE) or (None if media else extra.get("s"))
     if source and features & MediaPlayerEntityFeature.SELECT_SOURCE:
         if source != state.attributes.get("source"):
             await _call(hass, "media_player", "select_source", entity_id, source=source)
-    if not media and "i" in extra and not player.get(CONF_SOURCE):
+    if not media and "i" in extra and not settings.get(CONF_SOURCE):
         media = {"media_content_id": extra["i"], "media_content_type": extra["t"]}
         if state.attributes.get("media_content_id") == extra["i"]:
             media = None
@@ -154,10 +156,10 @@ async def _media(
     return True
 
 
-async def _wake(hass: HomeAssistant, state: State, player: dict[str, Any]) -> None:
+async def _wake(hass: HomeAssistant, state: State, settings: dict[str, Any]) -> None:
     """Zet een speler aan en wacht tot hij luistert."""
     entity_id = state.entity_id
-    if helper := player.get(CONF_ON_ENTITY):
+    if helper := settings.get(CONF_ON_ENTITY):
         await _call(hass, "homeassistant", "turn_on", helper)
     elif _features(state) & MediaPlayerEntityFeature.TURN_ON:
         await _call(hass, "media_player", "turn_on", entity_id)

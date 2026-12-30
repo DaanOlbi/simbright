@@ -18,7 +18,7 @@ async def async_setup_entry(
 ) -> None:
     """Voeg de schakelaars toe."""
     entities: list[SimBrightEntity] = [SimulationSwitch(entry, "simulation")]
-    if entry.runtime_data.persons:
+    if entry.runtime_data.sources_of_presence:
         entities.append(AutoSwitch(entry, "auto_start"))
     async_add_entities(entities)
 

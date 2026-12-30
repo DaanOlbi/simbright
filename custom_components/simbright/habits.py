@@ -2,7 +2,7 @@
 
 Dit bestand kent Home Assistant niet. Een logboek is per toestel een oplopende
 lijst van [tijdstip, aan (1) of uit (0), details]. Een moment in een dag is het
-aantal seconden sinds 4 uur 's morgens op de klok.
+aantal seconden op de klok sinds het begin van de woondag (standaard 4 uur 's morgens).
 """
 
 from __future__ import annotations
@@ -15,7 +15,8 @@ from random import Random
 from statistics import median
 from typing import Any
 
-from .const import DAY_START, KEEP_DAYS
+from .const import SUN_ALWAYS, SUN_LEARN
+from .presence import nobody_home
 
 DAY = 86400
 HOUR = 3600
@@ -33,6 +34,43 @@ type Log = Mapping[str, list[Entry]]
 type SunTimes = Callable[[date], tuple[float, float] | None]
 # Per toestel, aan of uit, en zonsopgang (0) of zonsondergang (1): volgt het de zon?
 type SunBonds = dict[tuple[str, int, int], bool]
+
+
+@dataclass(frozen=True, slots=True)
+class DeviceRules:
+    """Wat voor één toestel anders is."""
+
+    # Tussen welke uren het iets mag doen.
+    window: tuple[time, time] | None = None
+    # Hoeveel minuten het hoogstens na elkaar aan blijft.
+    max_on: float | None = None
+    variation: float | None = None
+    follow_sun: str = SUN_LEARN
+    only_dark: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class Rules:
+    """Hoe het huis leert en nabootst."""
+
+    tz: tzinfo
+    day_start: time = time(4)
+    keep_days: int = 56
+    free_days: frozenset[int] = frozenset((5, 6))
+    mix: bool = True
+    variation: float = 12
+    window: tuple[time, time] | None = None
+    away_any: bool = False
+    persons: tuple[str, ...] = ()
+    indicators: tuple[str, ...] = ()
+    devices: Mapping[str, DeviceRules] = field(default_factory=dict)
+
+    def device(self, entity_id: str) -> DeviceRules:
+        """Geef de regels van een toestel."""
+        return self.devices.get(entity_id, _NO_RULES)
+
+
+_NO_RULES = DeviceRules()
 
 
 @dataclass(slots=True)
@@ -63,27 +101,27 @@ class Plan:
     sources: list[date]
 
 
-def day_start(day: date, tz: tzinfo) -> datetime:
+def day_start(day: date, rules: Rules) -> datetime:
     """Geef het begin van een woondag."""
-    return datetime.combine(day, DAY_START, tz)
+    return datetime.combine(day, rules.day_start, rules.tz)
 
 
-def living_day(moment: datetime, tz: tzinfo) -> date:
+def living_day(moment: datetime, rules: Rules) -> date:
     """Geef de woondag waarin een tijdstip valt."""
-    local = moment.astimezone(tz)
-    return local.date() if local.time() >= DAY_START else local.date() - timedelta(days=1)
+    local = moment.astimezone(rules.tz)
+    return local.date() if local.time() >= rules.day_start else local.date() - timedelta(days=1)
 
 
-def clock_offset(moment: datetime, day: date, tz: tzinfo) -> float:
+def clock_offset(moment: datetime, day: date, rules: Rules) -> float:
     """Geef het moment in de woondag volgens de klok (los van zomer- en winteruur)."""
-    local = moment.astimezone(tz).replace(tzinfo=None)
-    return (local - datetime.combine(day, DAY_START)).total_seconds()
+    local = moment.astimezone(rules.tz).replace(tzinfo=None)
+    return (local - datetime.combine(day, rules.day_start)).total_seconds()
 
 
-def to_datetime(offset: float, day: date, tz: tzinfo) -> datetime:
+def to_datetime(offset: float, day: date, rules: Rules) -> datetime:
     """Zet een moment in een woondag om naar een tijdstip."""
-    naive = datetime.combine(day, DAY_START) + timedelta(seconds=offset)
-    return naive.replace(tzinfo=tz)
+    naive = datetime.combine(day, rules.day_start) + timedelta(seconds=offset)
+    return naive.replace(tzinfo=rules.tz)
 
 
 def state_at(entries: list[Entry], ts: float) -> Entry | None:
@@ -92,10 +130,10 @@ def state_at(entries: list[Entry], ts: float) -> Entry | None:
     return entries[index - 1] if index else None
 
 
-def _bounds(day: date, tz: tzinfo) -> tuple[float, float]:
+def _bounds(day: date, rules: Rules) -> tuple[float, float]:
     return (
-        day_start(day, tz).timestamp(),
-        day_start(day + timedelta(days=1), tz).timestamp(),
+        day_start(day, rules).timestamp(),
+        day_start(day + timedelta(days=1), rules).timestamp(),
     )
 
 
@@ -124,16 +162,22 @@ def _profile(entries: list[Entry], start: float, end: float) -> list[float]:
     return slots
 
 
-def _away_share(presence: Log, start: float, end: float) -> float:
+def _away_share(presence: Log, start: float, end: float, rules: Rules) -> float:
     """Geef het deel van de dag dat zeker niemand thuis was."""
-    logs = [entries for entries in presence.values() if entries]
-    if not logs or len(logs) < len(presence):
+    if not presence:
         return 0.0
+
+    def read(entity_ids: tuple[str, ...], ts: float) -> list[bool | None]:
+        states = [state_at(presence.get(e, []), ts) for e in entity_ids]
+        return [None if state is None else not state[1] for state in states]
+
     away = 0
     for step in range(96):
         now = start + (step + 0.5) * (end - start) / 96
-        states = [state_at(entries, now) for entries in logs]
-        away += all(state is not None and not state[1] for state in states)
+        away += (
+            nobody_home(read(rules.persons, now), read(rules.indicators, now), rules.away_any)
+            is True
+        )
     return away / 96
 
 
@@ -145,8 +189,8 @@ def _distance(one: LearnedDay, center: Mapping[str, list[float]]) -> float:
     )
 
 
-def _is_weekend(day: date) -> bool:
-    return day.weekday() >= 5
+def _is_free(day: date, rules: Rules) -> bool:
+    return day.weekday() in rules.free_days
 
 
 def learn_days(
@@ -155,19 +199,19 @@ def learn_days(
     simulated: list[list[float]],
     since: float,
     now: datetime,
-    tz: tzinfo,
+    rules: Rules,
 ) -> list[LearnedDay]:
     """Zoek de dagen waarop het huis gewoon gebruikt werd."""
     log = {entity_id: entries for entity_id, entries in log.items() if entries}
     counted = [e for e in log if not e.startswith("cover.")] or list(log)
-    today = living_day(now, tz)
+    today = living_day(now, rules)
     found: list[tuple[date, int]] = []
-    for age in range(KEEP_DAYS, 0, -1):
+    for age in range(rules.keep_days, 0, -1):
         day = today - timedelta(days=age)
-        start, end = _bounds(day, tz)
+        start, end = _bounds(day, rules)
         if start < since or any(begin < end and stop > start for begin, stop in simulated):
             continue
-        if _away_share(presence, start, end) >= MAX_AWAY:
+        if _away_share(presence, start, end, rules) >= MAX_AWAY:
             continue
         activity = sum(bool(entry[1]) for e in counted for entry in _between(log[e], start, end))
         found.append((day, activity))
@@ -175,18 +219,18 @@ def learn_days(
         return []
     least = max(1.0, 0.3 * median(activity for _, activity in found))
     days = [
-        LearnedDay(day, {e: _profile(entries, *_bounds(day, tz)) for e, entries in log.items()})
+        LearnedDay(day, {e: _profile(entries, *_bounds(day, rules)) for e, entries in log.items()})
         for day, activity in found
         if activity >= least
     ]
-    _rate_typical(days, log)
+    _rate_typical(days, log, rules)
     return days
 
 
-def _rate_typical(days: list[LearnedDay], log: Log) -> None:
+def _rate_typical(days: list[LearnedDay], log: Log, rules: Rules) -> None:
     """Geef een feest of een ziektedag een klein gewicht."""
-    for weekend in (False, True):
-        group = [day for day in days if _is_weekend(day.day) is weekend]
+    for free in (False, True):
+        group = [day for day in days if _is_free(day.day, rules) is free]
         if len(group) < 4:
             continue
         center = {
@@ -200,12 +244,12 @@ def _rate_typical(days: list[LearnedDay], log: Log) -> None:
             day.typical = 1 / (1 + (distance / usual / 1.4) ** 6)
 
 
-def _weights(days: list[LearnedDay], target: date, recent: list[date]) -> list[float]:
+def _weights(days: list[LearnedDay], target: date, recent: list[date], rules: Rules) -> list[float]:
     weights = []
     for learned in days:
         if learned.day.weekday() == target.weekday():
             fit = 6.0
-        elif _is_weekend(learned.day) is _is_weekend(target):
+        elif _is_free(learned.day, rules) is _is_free(target, rules):
             fit = 2.0
         else:
             fit = 0.05
@@ -232,7 +276,7 @@ def _slope(points: list[tuple[float, float]]) -> tuple[float, float] | None:
     return slope, (rest / (count - 2) / spread) ** 0.5
 
 
-def learn_sun(log: Log, days: list[LearnedDay], sun: SunTimes, tz: tzinfo) -> SunBonds:
+def learn_sun(log: Log, days: list[LearnedDay], sun: SunTimes, rules: Rules) -> SunBonds:
     """Leer per toestel of aan- en uitgaan de zon volgt of de klok.
 
     Alleen wat duidelijk is, komt in het resultaat.
@@ -241,13 +285,13 @@ def learn_sun(log: Log, days: list[LearnedDay], sun: SunTimes, tz: tzinfo) -> Su
     for learned in days:
         if learned.typical < 0.2 or (times := sun(learned.day)) is None:
             continue
-        start, end = _bounds(learned.day, tz)
+        start, end = _bounds(learned.day, rules)
         for entity_id, entries in log.items():
             if not entity_id.startswith(("light.", "cover.")):
                 continue
             nearest: dict[tuple[str, int, int], tuple[float, float]] = {}
             for ts, on, _ in _between(entries, start, end):
-                at = clock_offset(datetime.fromtimestamp(ts, tz), learned.day, tz)
+                at = clock_offset(datetime.fromtimestamp(ts, rules.tz), learned.day, rules)
                 for which in (0, 1):
                     gap = abs(at - times[which])
                     key = (entity_id, on, which)
@@ -263,14 +307,20 @@ def learn_sun(log: Log, days: list[LearnedDay], sun: SunTimes, tz: tzinfo) -> Su
                 bonds[key] = True
             elif result[0] < 0.4:
                 bonds[key] = False
+    for entity_id in log:
+        choice = rules.device(entity_id).follow_sun
+        if choice != SUN_LEARN:
+            for on in (0, 1):
+                for which in (0, 1):
+                    bonds[entity_id, on, which] = choice == SUN_ALWAYS
     return bonds
 
 
 def _source_events(
-    log: Log, day: date, target: date, sun: SunTimes, bonds: SunBonds, tz: tzinfo
+    log: Log, day: date, target: date, sun: SunTimes, bonds: SunBonds, rules: Rules
 ) -> list[Event]:
     """Lees een geleerde dag en verschuif wat van de zon afhangt."""
-    start, end = _bounds(day, tz)
+    start, end = _bounds(day, rules)
     old, new = sun(day), sun(target)
     events = []
     for entity_id, entries in log.items():
@@ -281,7 +331,7 @@ def _source_events(
             found = _merge_pauses(found)
         has_sun = old and new and entity_id.startswith(("light.", "cover."))
         for ts, on, extra in found:
-            at = clock_offset(datetime.fromtimestamp(ts, tz), day, tz)
+            at = clock_offset(datetime.fromtimestamp(ts, rules.tz), day, rules)
             if has_sun and ts > start:
                 shift = _sun_shift(at, old[1], new[1], bonds.get((entity_id, on, 1)))
                 # 's Morgens volgt opstaan de klok, tenzij geleerd is dat het anders zit.
@@ -342,10 +392,9 @@ def _splice(morning: list[Event], evening: list[Event]) -> list[Event]:
     return before + joint + [event for event in evening if event.at > cut]
 
 
-def _vary(events: list[Event], minutes: float, rng: Random) -> list[Event]:
+def _vary(events: list[Event], rules: Rules, rng: Random) -> list[Event]:
     """Verschuif het verloop vloeiend: wat samen hoorde, blijft samen en in volgorde."""
-    reach = minutes * 60
-    anchors = [rng.uniform(-reach, reach) for _ in range(DAY // JITTER_STEP + 2)]
+    anchors = [rng.uniform(-60, 60) for _ in range(DAY // JITTER_STEP + 2)]
     result = []
     for event in events:
         at = event.at
@@ -353,7 +402,9 @@ def _vary(events: list[Event], minutes: float, rng: Random) -> list[Event]:
             place = min(max(at, 0), DAY) / JITTER_STEP
             index = int(place)
             part = place - index
-            at += anchors[index] * (1 - part) + anchors[index + 1] * part
+            own = rules.device(event.entity_id).variation
+            minutes = rules.variation if own is None else own
+            at += minutes * (anchors[index] * (1 - part) + anchors[index + 1] * part)
             at += rng.uniform(-20, 20)
         else:
             at = rng.uniform(0, 120)
@@ -387,40 +438,130 @@ def make_plan(
     target: date,
     recent: list[date],
     sun: SunTimes,
-    tz: tzinfo,
-    variation: float,
+    rules: Rules,
     rng: Random,
 ) -> Plan | None:
     """Maak een nieuwe dag uit de geleerde dagen, of niets als er nog geen zijn."""
     if not days:
         return None
     log = {entity_id: entries for entity_id, entries in log.items() if entries}
-    weights = _weights(days, target, recent)
-    bonds = learn_sun(log, days, sun, tz)
+    weights = _weights(days, target, recent, rules)
+    bonds = learn_sun(log, days, sun, rules)
     first = rng.choices(days, weights)[0].day
-    events = _source_events(log, first, target, sun, bonds, tz)
+    events = _source_events(log, first, target, sun, bonds, rules)
     sources = [first]
     alike = [
         (learned, weight)
         for learned, weight in zip(days, weights, strict=True)
-        if learned.day != first and _is_weekend(learned.day) is _is_weekend(target)
+        if learned.day != first and _is_free(learned.day, rules) is _is_free(target, rules)
     ]
-    if len(alike) >= 3 and sum(weight for _, weight in alike) > 0 and rng.random() < 0.6:
+    if (
+        rules.mix
+        and len(alike) >= 3
+        and sum(weight for _, weight in alike) > 0
+        and rng.random() < 0.6
+    ):
         second = rng.choices([a[0] for a in alike], [a[1] for a in alike])[0].day
-        events = _splice(events, _source_events(log, second, target, sun, bonds, tz))
+        events = _splice(events, _source_events(log, second, target, sun, bonds, rules))
         sources.append(second)
     else:
         events.sort(key=lambda event: event.at)
-    return Plan(target, _tidy(_vary(events, variation, rng)), sources)
+    planned = _tidy(_vary(events, rules, rng))
+    return Plan(target, limit(planned, target, sun, rules), sources)
 
 
-def _clock(moment: time) -> float:
-    seconds = moment.hour * HOUR + moment.minute * 60 - DAY_START.hour * HOUR
-    return seconds % DAY
+def _spans(window: tuple[time, time] | None, rules: Rules) -> list[tuple[float, float]]:
+    """Geef de uren waarin iets mag, als stukken van de woondag."""
+    if window is None or window[0] == window[1]:
+        return [(0, DAY)]
+    begin, end = (_clock(moment, rules) for moment in window)
+    if begin < end:
+        return [(begin, end)]
+    return [(low, high) for low, high in ((0, end), (begin, DAY)) if low < high]
+
+
+def _overlap(
+    ones: list[tuple[float, float]], others: list[tuple[float, float]]
+) -> list[tuple[float, float]]:
+    return [(max(a, c), min(b, d)) for a, b in ones for c, d in others if max(a, c) < min(b, d)]
+
+
+def limit(events: list[Event], target: date, sun: SunTimes, rules: Rules) -> list[Event]:
+    """Pas de grenzen toe die voor het huis en per toestel ingesteld zijn."""
+    per_entity: dict[str, list[Event]] = {}
+    for event in events:
+        per_entity.setdefault(event.entity_id, []).append(event)
+    result: list[Event] = []
+    for entity_id, own in per_entity.items():
+        device = rules.device(entity_id)
+        spans = _spans(device.window or rules.window, rules)
+        if entity_id.startswith("cover."):
+            result += _hold(own, spans)
+            continue
+        if device.only_dark and (times := sun(target)):
+            rise, down = times
+            dark = [(0, rise), (down, DAY)] if rise < down else [(down, rise)]
+            spans = _overlap(spans, dark)
+        if spans != [(0, DAY)] or device.max_on:
+            own = _cut(own, spans, device.max_on)
+        result += own
+    return sorted(result, key=lambda event: event.at)
+
+
+def _hold(events: list[Event], spans: list[tuple[float, float]]) -> list[Event]:
+    """Een rolluik dat nog niet mag bewegen, wacht tot het wel mag."""
+    moved: dict[float, Event] = {}
+    for event in events:
+        for begin, end in spans:
+            if event.at < end:
+                at = max(event.at, begin)
+                # Van alles wat wachtte, telt enkel de laatste stand.
+                moved[at] = Event(at, event.entity_id, event.on, event.extra)
+                break
+    return list(moved.values())
+
+
+def _cut(
+    events: list[Event], spans: list[tuple[float, float]], max_on: float | None
+) -> list[Event]:
+    """Laat een toestel enkel aan binnen de toegelaten uren en niet langer dan mag."""
+    entity_id = events[0].entity_id
+    allowed: list[tuple[float, float]] = []
+    began: float | None = None
+    for event in [*events, Event(DAY, entity_id, False)]:
+        if event.on and began is None:
+            began = event.at
+        elif not event.on and began is not None:
+            for begin, end in _overlap([(began, event.at)], spans):
+                allowed.append((begin, min(end, begin + max_on * 60) if max_on else end))
+            began = None
+    result = [Event(events[0].at, entity_id, False)]
+    for begin, end in allowed:
+        active = [event for event in events if event.on and event.at <= begin][-1:]
+        inside = [event for event in events if event.on and begin < event.at < end]
+        for event in active + inside:
+            at = max(event.at, begin)
+            result.append(Event(at, entity_id, True, event.extra))
+        if end < DAY:
+            result.append(Event(end, entity_id, False))
+    if len(result) > 1 and result[1].at <= result[0].at:
+        result.pop(0)
+    return result
+
+
+def _clock(moment: time, rules: Rules) -> float:
+    start = rules.day_start
+    return ((moment.hour - start.hour) * HOUR + (moment.minute - start.minute) * 60) % DAY
 
 
 def default_plan(
-    lamps: list[str], target: date, sun: SunTimes, wake: time, bedtime: time, rng: Random
+    lamps: list[str],
+    target: date,
+    sun: SunTimes,
+    wake: time,
+    bedtime: time,
+    rules: Rules,
+    rng: Random,
 ) -> Plan:
     """Maak een gewone avond zolang er niets geleerd is."""
     if not lamps:
@@ -438,11 +579,11 @@ def default_plan(
         events.extend((Event(begin, lamp, True), Event(end, lamp, False)))
         free[lamp] = end + 300
 
-    up = _clock(wake) + rng.uniform(-10, 15) * 60
+    up = _clock(wake, rules) + rng.uniform(-10, 15) * 60
     if up < sunrise:
         use(up, min(up + rng.uniform(30, 60) * 60, sunrise + 900))
         use(up + rng.uniform(4, 12) * 60, up + rng.uniform(20, 35) * 60)
-    bed = _clock(bedtime) + rng.uniform(-20, 20) * 60
+    bed = _clock(bedtime, rules) + rng.uniform(-20, 20) * 60
     at = sunset + rng.uniform(-15, 15) * 60
     while at < bed - 600:
         end = min(at + rng.uniform(35, 100) * 60, bed)
@@ -453,4 +594,4 @@ def default_plan(
         at = end - rng.uniform(1, 6) * 60 if end < bed else bed
     use(bed - 120, bed + rng.uniform(8, 25) * 60)
     events.sort(key=lambda event: event.at)
-    return Plan(target, _tidy(events), [])
+    return Plan(target, limit(_tidy(events), target, sun, rules), [])

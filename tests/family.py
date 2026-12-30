@@ -7,15 +7,16 @@ from zoneinfo import ZoneInfo
 from astral import LocationInfo
 from astral.sun import sun as astral_sun
 
-from custom_components.simbright.habits import clock_offset
+from custom_components.simbright.habits import Rules, clock_offset
 
 TZ = ZoneInfo("Europe/Brussels")
+RULES = Rules(TZ)
 HOME = LocationInfo("Brussel", "BE", "Europe/Brussels", 50.85, 4.35)
 
 
 def sun_times(day):
     times = astral_sun(HOME.observer, date=day, tzinfo=TZ)
-    return clock_offset(times["sunrise"], day, TZ), clock_offset(times["sunset"], day, TZ)
+    return clock_offset(times["sunrise"], day, RULES), clock_offset(times["sunset"], day, RULES)
 
 
 def stamp(day, hour):

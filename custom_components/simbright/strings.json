@@ -6,103 +6,183 @@
         "description": "SimBright learns how you use these devices and imitates that when nobody is home.",
         "data": {
           "devices": "Devices",
-          "persons": "Residents"
+          "persons": "Residents",
+          "away_entities": "Alarm or away switch"
         },
         "data_description": {
           "devices": "Lights, covers, TVs, speakers and switches. Do not pick a switch that controls a heater, cooking appliance, pump or anything else that should not run unattended.",
-          "persons": "When all of them are away, the simulation starts by itself. Leave empty to start it only by hand."
+          "persons": "When all of them are away, the simulation can start by itself.",
+          "away_entities": "For example an armed alarm, a holiday switch or a calendar. On means: nobody home. Leave this and the residents empty to start only by hand."
         }
       },
       "behavior": {
-        "title": "How should the simulation behave?",
+        "title": "Starting, stopping and limits",
         "data": {
-          "away_delay": "Start after everyone has been away for",
-          "linger": "After coming home, turn off after",
+          "away_match": "Nobody is home when",
+          "away_delay": "Start after the house has been empty for",
+          "on_return": "When someone comes home",
+          "linger": "Turn off after",
           "variation": "Variation in the times",
+          "window_start": "Only between",
+          "window_end": "and",
+          "spread": "Spread at the start"
+        },
+        "data_description": {
+          "away_delay": "A short delay also covers an evening out.",
+          "on_return": "Covers always stay as they are. Whatever you switch yourself stays the way you set it.",
+          "linger": "Everything stays on this long after you come home.",
+          "variation": "How many minutes earlier or later than learned something may happen.",
+          "window_start": "Leave both times empty for the whole day. Outside these hours nothing turns on and no cover moves.",
+          "window_end": "May be after midnight.",
+          "spread": "At the start, devices switch spread over this time."
+        }
+      },
+      "learning": {
+        "title": "Learning",
+        "data": {
+          "keep_days": "Remember",
+          "enough_days": "Ready from",
+          "free_days": "Days off",
+          "mix": "Mix days",
+          "day_start": "A day starts at",
+          "fallback": "Ordinary evening while nothing has been learned",
           "wake": "Getting up",
           "bedtime": "Going to bed"
         },
         "data_description": {
-          "away_delay": "A short delay also covers an evening out.",
-          "linger": "Lights and TVs the simulation turned on go off then, except those you have used yourself. Covers stay as they are.",
-          "variation": "How many minutes earlier or later than learned something may happen.",
-          "wake": "Only used while nothing has been learned yet.",
-          "bedtime": "Only used while nothing has been learned yet."
-        }
-      },
-      "player": {
-        "title": "{player}",
-        "description": "Everything is optional. If left empty, SimBright uses the volume, source and channel it has learned.",
-        "data": {
-          "media": "Play this",
-          "source": "Source or app",
-          "volume": "Volume",
-          "on_entity": "Turn on through"
-        },
-        "data_description": {
-          "media": "First pick the same player, then a channel, playlist or file. It starts again when it ends.",
-          "source": "The name the player itself uses.",
-          "volume": "Leave empty for the learned volume.",
-          "on_entity": "Only needed if Home Assistant cannot turn the device on by itself. For example a script or a Wake on LAN switch."
+          "keep_days": "Older days are deleted. Shorter follows new habits faster.",
+          "enough_days": "From this many usable days the status shows Ready. The simulation also works earlier.",
+          "free_days": "These days are learned separately from working days.",
+          "mix": "Combines the morning of one day with the evening of another. Off: always one real day, with variation.",
+          "day_start": "Pick a time when everyone is asleep, so a late evening belongs to the right day.",
+          "fallback": "With the chosen lights, between dusk and bedtime. Off: do nothing until something has been learned.",
+          "wake": "Only for the ordinary evening.",
+          "bedtime": "Only for the ordinary evening."
         }
       }
     },
     "error": {
       "no_devices": "Pick at least one device.",
-      "other_player": "For the media, pick the same player as this screen is about."
+      "other_player": "For the media, pick a player this screen is about.",
+      "also_device": "A device that takes part cannot also tell whether someone is home.",
+      "half_window": "Fill in both times, or leave both empty.",
+      "one_kind": "Pick devices of the same kind."
     }
   },
   "options": {
     "step": {
       "init": {
+        "title": "Adjust SimBright",
+        "menu_options": {
+          "devices": "Devices and residents",
+          "behavior": "Starting, stopping and limits",
+          "learning": "Learning",
+          "device": "Set one or more devices separately"
+        }
+      },
+      "devices": {
         "title": "Which devices take part?",
         "description": "SimBright learns how you use these devices and imitates that when nobody is home.",
         "data": {
           "devices": "Devices",
-          "persons": "Residents"
+          "persons": "Residents",
+          "away_entities": "Alarm or away switch"
         },
         "data_description": {
           "devices": "Lights, covers, TVs, speakers and switches. Do not pick a switch that controls a heater, cooking appliance, pump or anything else that should not run unattended.",
-          "persons": "When all of them are away, the simulation starts by itself. Leave empty to start it only by hand."
+          "persons": "When all of them are away, the simulation can start by itself.",
+          "away_entities": "For example an armed alarm, a holiday switch or a calendar. On means: nobody home. Leave this and the residents empty to start only by hand."
         }
       },
       "behavior": {
-        "title": "How should the simulation behave?",
+        "title": "Starting, stopping and limits",
         "data": {
-          "away_delay": "Start after everyone has been away for",
-          "linger": "After coming home, turn off after",
+          "away_match": "Nobody is home when",
+          "away_delay": "Start after the house has been empty for",
+          "on_return": "When someone comes home",
+          "linger": "Turn off after",
           "variation": "Variation in the times",
+          "window_start": "Only between",
+          "window_end": "and",
+          "spread": "Spread at the start"
+        },
+        "data_description": {
+          "away_delay": "A short delay also covers an evening out.",
+          "on_return": "Covers always stay as they are. Whatever you switch yourself stays the way you set it.",
+          "linger": "Everything stays on this long after you come home.",
+          "variation": "How many minutes earlier or later than learned something may happen.",
+          "window_start": "Leave both times empty for the whole day. Outside these hours nothing turns on and no cover moves.",
+          "window_end": "May be after midnight.",
+          "spread": "At the start, devices switch spread over this time."
+        }
+      },
+      "learning": {
+        "title": "Learning",
+        "data": {
+          "keep_days": "Remember",
+          "enough_days": "Ready from",
+          "free_days": "Days off",
+          "mix": "Mix days",
+          "day_start": "A day starts at",
+          "fallback": "Ordinary evening while nothing has been learned",
           "wake": "Getting up",
           "bedtime": "Going to bed"
         },
         "data_description": {
-          "away_delay": "A short delay also covers an evening out.",
-          "linger": "Lights and TVs the simulation turned on go off then, except those you have used yourself. Covers stay as they are.",
-          "variation": "How many minutes earlier or later than learned something may happen.",
-          "wake": "Only used while nothing has been learned yet.",
-          "bedtime": "Only used while nothing has been learned yet."
+          "keep_days": "Older days are deleted. Shorter follows new habits faster.",
+          "enough_days": "From this many usable days the status shows Ready. The simulation also works earlier.",
+          "free_days": "These days are learned separately from working days.",
+          "mix": "Combines the morning of one day with the evening of another. Off: always one real day, with variation.",
+          "day_start": "Pick a time when everyone is asleep, so a late evening belongs to the right day.",
+          "fallback": "With the chosen lights, between dusk and bedtime. Off: do nothing until something has been learned.",
+          "wake": "Only for the ordinary evening.",
+          "bedtime": "Only for the ordinary evening."
         }
       },
-      "player": {
-        "title": "{player}",
-        "description": "Everything is optional. If left empty, SimBright uses the volume, source and channel it has learned.",
+      "device": {
+        "title": "Which devices?",
+        "description": "Pick devices of the same kind. They all get the same settings.",
         "data": {
+          "devices": "Devices"
+        }
+      },
+      "device_settings": {
+        "title": "Own settings",
+        "description": "Applies to: {devices}. Whatever you leave empty follows the general setting or what was learned.",
+        "data": {
+          "window_start": "Only between",
+          "window_end": "and",
+          "variation": "Variation in the times",
+          "max_on": "On for at most",
+          "follow_sun": "Follows the sun",
+          "only_dark": "Only when it is dark",
+          "brightness": "Fixed brightness",
           "media": "Play this",
           "source": "Source or app",
           "volume": "Volume",
           "on_entity": "Turn on through"
         },
         "data_description": {
+          "window_start": "Overrides the general hours.",
+          "window_end": "May be after midnight.",
+          "variation": "0 = exactly at the learned time, give or take some seconds.",
+          "max_on": "Each time it turns on.",
+          "follow_sun": "Learn: SimBright finds out by itself whether this device follows the sun or the clock.",
+          "only_dark": "Between sunset and sunrise.",
+          "brightness": "Empty = the learned brightness.",
           "media": "First pick the same player, then a channel, playlist or file. It starts again when it ends.",
           "source": "The name the player itself uses.",
-          "volume": "Leave empty for the learned volume.",
+          "volume": "Empty = the learned volume.",
           "on_entity": "Only needed if Home Assistant cannot turn the device on by itself. For example a script or a Wake on LAN switch."
         }
       }
     },
     "error": {
       "no_devices": "Pick at least one device.",
-      "other_player": "For the media, pick the same player as this screen is about."
+      "other_player": "For the media, pick a player this screen is about.",
+      "also_device": "A device that takes part cannot also tell whether someone is home.",
+      "half_window": "Fill in both times, or leave both empty.",
+      "one_kind": "Pick devices of the same kind."
     }
   },
   "entity": {
@@ -145,6 +225,48 @@
           "name": "Date",
           "description": "Tomorrow by default."
         }
+      }
+    },
+    "forget": {
+      "name": "Forget a day",
+      "description": "Stops a day from counting, for example a party. This cannot be undone.",
+      "fields": {
+        "date": {
+          "name": "Date",
+          "description": "The day that no longer counts."
+        }
+      }
+    }
+  },
+  "selector": {
+    "away_match": {
+      "options": {
+        "all": "the residents are away and the alarm or switch is on",
+        "any": "the residents are away or the alarm or switch is on"
+      }
+    },
+    "on_return": {
+      "options": {
+        "turn_off": "Turn off what the simulation turned on",
+        "leave": "Leave everything as it is"
+      }
+    },
+    "follow_sun": {
+      "options": {
+        "learn": "Learn",
+        "always": "Always",
+        "never": "Never, only the clock"
+      }
+    },
+    "weekday": {
+      "options": {
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday",
+        "sat": "Saturday",
+        "sun": "Sunday"
       }
     }
   }

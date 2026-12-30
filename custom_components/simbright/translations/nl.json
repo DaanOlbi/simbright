@@ -6,103 +6,183 @@
         "description": "SimBright leert hoe je deze toestellen gebruikt en bootst dat na als er niemand thuis is.",
         "data": {
           "devices": "Toestellen",
-          "persons": "Bewoners"
+          "persons": "Bewoners",
+          "away_entities": "Alarm of afwezigheidsschakelaar"
         },
         "data_description": {
           "devices": "Lampen, rolluiken, tv's, speakers en schakelaars. Kies geen schakelaar van een verwarmingstoestel, kooktoestel, pomp of iets anders dat niet zonder toezicht mag werken.",
-          "persons": "Zijn zij allemaal weg, dan start de simulatie vanzelf. Laat leeg om enkel zelf te starten."
+          "persons": "Zijn zij allemaal weg, dan kan de simulatie vanzelf starten.",
+          "away_entities": "Bijvoorbeeld een ingeschakeld alarm, een vakantieschakelaar of een agenda. Aan betekent: niemand thuis. Laat dit en de bewoners leeg om enkel zelf te starten."
         }
       },
       "behavior": {
-        "title": "Hoe gedraagt de simulatie zich?",
+        "title": "Starten, stoppen en grenzen",
         "data": {
-          "away_delay": "Starten nadat iedereen zo lang weg is",
-          "linger": "Na thuiskomst doven na",
+          "away_match": "Er is niemand thuis als",
+          "away_delay": "Starten nadat het huis zo lang leeg is",
+          "on_return": "Bij thuiskomst",
+          "linger": "Doven na",
           "variation": "Speling op de tijden",
+          "window_start": "Enkel tussen",
+          "window_end": "en",
+          "spread": "Spreiding bij het starten"
+        },
+        "data_description": {
+          "away_delay": "Kort is ook goed voor een avondje uit.",
+          "on_return": "Rolluiken blijven altijd staan. Wat je zelf schakelt, blijft zoals jij het zet.",
+          "linger": "Zo lang blijft alles nog aan nadat je thuiskomt.",
+          "variation": "Hoeveel minuten vroeger of later iets mag gebeuren dan geleerd.",
+          "window_start": "Laat beide uren leeg voor de hele dag. Buiten deze uren gaat niets aan en beweegt geen rolluik.",
+          "window_end": "Mag na middernacht zijn.",
+          "spread": "Bij het starten schakelen de toestellen verspreid over deze tijd."
+        }
+      },
+      "learning": {
+        "title": "Leren",
+        "data": {
+          "keep_days": "Onthouden",
+          "enough_days": "Klaar vanaf",
+          "free_days": "Vrije dagen",
+          "mix": "Dagen mengen",
+          "day_start": "Een dag begint om",
+          "fallback": "Gewone avond zolang er niets geleerd is",
           "wake": "Opstaan",
           "bedtime": "Slapengaan"
         },
         "data_description": {
-          "away_delay": "Kort is ook goed voor een avondje uit.",
-          "linger": "Lampen en tv's die de simulatie aanzette, gaan dan uit, behalve wat je intussen zelf schakelde. Rolluiken blijven staan.",
-          "variation": "Hoeveel minuten vroeger of later iets mag gebeuren dan geleerd.",
-          "wake": "Enkel gebruikt zolang er nog niets geleerd is.",
-          "bedtime": "Enkel gebruikt zolang er nog niets geleerd is."
-        }
-      },
-      "player": {
-        "title": "{player}",
-        "description": "Alles is optioneel. Laat je alles leeg, dan gebruikt SimBright het volume, de bron en de zender die het geleerd heeft.",
-        "data": {
-          "media": "Dit afspelen",
-          "source": "Bron of app",
-          "volume": "Volume",
-          "on_entity": "Aanzetten via"
-        },
-        "data_description": {
-          "media": "Kies eerst dezelfde speler en daarna een zender, afspeellijst of bestand. Is het gedaan, dan begint het opnieuw.",
-          "source": "De naam zoals de speler ze zelf gebruikt.",
-          "volume": "Laat leeg voor het geleerde volume.",
-          "on_entity": "Enkel nodig als Home Assistant het toestel niet zelf kan aanzetten. Bijvoorbeeld een script of een schakelaar voor Wake on LAN."
+          "keep_days": "Oudere dagen worden gewist. Korter volgt sneller nieuwe gewoontes.",
+          "enough_days": "Vanaf zoveel bruikbare dagen toont de status Klaar. De simulatie werkt ook eerder.",
+          "free_days": "Deze dagen worden apart geleerd van je werkdagen.",
+          "mix": "Combineert de ochtend van de ene dag met de avond van een andere. Uit: altijd één echte dag, met speling.",
+          "day_start": "Kies een uur waarop iedereen slaapt. Zo hoort een late avond bij de juiste dag.",
+          "fallback": "Met de gekozen lampen, tussen valavond en slapengaan. Uit: niets doen tot er iets geleerd is.",
+          "wake": "Enkel voor de gewone avond.",
+          "bedtime": "Enkel voor de gewone avond."
         }
       }
     },
     "error": {
       "no_devices": "Kies minstens één toestel.",
-      "other_player": "Kies bij de media dezelfde speler als waarvoor dit scherm geldt."
+      "other_player": "Kies bij de media een speler waarvoor dit scherm geldt.",
+      "also_device": "Een toestel dat meedoet, kan niet ook aangeven of er iemand thuis is.",
+      "half_window": "Vul beide uren in, of laat ze allebei leeg.",
+      "one_kind": "Kies toestellen van dezelfde soort."
     }
   },
   "options": {
     "step": {
       "init": {
+        "title": "SimBright aanpassen",
+        "menu_options": {
+          "devices": "Toestellen en bewoners",
+          "behavior": "Starten, stoppen en grenzen",
+          "learning": "Leren",
+          "device": "Eén of meer toestellen apart instellen"
+        }
+      },
+      "devices": {
         "title": "Welke toestellen doen mee?",
         "description": "SimBright leert hoe je deze toestellen gebruikt en bootst dat na als er niemand thuis is.",
         "data": {
           "devices": "Toestellen",
-          "persons": "Bewoners"
+          "persons": "Bewoners",
+          "away_entities": "Alarm of afwezigheidsschakelaar"
         },
         "data_description": {
           "devices": "Lampen, rolluiken, tv's, speakers en schakelaars. Kies geen schakelaar van een verwarmingstoestel, kooktoestel, pomp of iets anders dat niet zonder toezicht mag werken.",
-          "persons": "Zijn zij allemaal weg, dan start de simulatie vanzelf. Laat leeg om enkel zelf te starten."
+          "persons": "Zijn zij allemaal weg, dan kan de simulatie vanzelf starten.",
+          "away_entities": "Bijvoorbeeld een ingeschakeld alarm, een vakantieschakelaar of een agenda. Aan betekent: niemand thuis. Laat dit en de bewoners leeg om enkel zelf te starten."
         }
       },
       "behavior": {
-        "title": "Hoe gedraagt de simulatie zich?",
+        "title": "Starten, stoppen en grenzen",
         "data": {
-          "away_delay": "Starten nadat iedereen zo lang weg is",
-          "linger": "Na thuiskomst doven na",
+          "away_match": "Er is niemand thuis als",
+          "away_delay": "Starten nadat het huis zo lang leeg is",
+          "on_return": "Bij thuiskomst",
+          "linger": "Doven na",
           "variation": "Speling op de tijden",
+          "window_start": "Enkel tussen",
+          "window_end": "en",
+          "spread": "Spreiding bij het starten"
+        },
+        "data_description": {
+          "away_delay": "Kort is ook goed voor een avondje uit.",
+          "on_return": "Rolluiken blijven altijd staan. Wat je zelf schakelt, blijft zoals jij het zet.",
+          "linger": "Zo lang blijft alles nog aan nadat je thuiskomt.",
+          "variation": "Hoeveel minuten vroeger of later iets mag gebeuren dan geleerd.",
+          "window_start": "Laat beide uren leeg voor de hele dag. Buiten deze uren gaat niets aan en beweegt geen rolluik.",
+          "window_end": "Mag na middernacht zijn.",
+          "spread": "Bij het starten schakelen de toestellen verspreid over deze tijd."
+        }
+      },
+      "learning": {
+        "title": "Leren",
+        "data": {
+          "keep_days": "Onthouden",
+          "enough_days": "Klaar vanaf",
+          "free_days": "Vrije dagen",
+          "mix": "Dagen mengen",
+          "day_start": "Een dag begint om",
+          "fallback": "Gewone avond zolang er niets geleerd is",
           "wake": "Opstaan",
           "bedtime": "Slapengaan"
         },
         "data_description": {
-          "away_delay": "Kort is ook goed voor een avondje uit.",
-          "linger": "Lampen en tv's die de simulatie aanzette, gaan dan uit, behalve wat je intussen zelf schakelde. Rolluiken blijven staan.",
-          "variation": "Hoeveel minuten vroeger of later iets mag gebeuren dan geleerd.",
-          "wake": "Enkel gebruikt zolang er nog niets geleerd is.",
-          "bedtime": "Enkel gebruikt zolang er nog niets geleerd is."
+          "keep_days": "Oudere dagen worden gewist. Korter volgt sneller nieuwe gewoontes.",
+          "enough_days": "Vanaf zoveel bruikbare dagen toont de status Klaar. De simulatie werkt ook eerder.",
+          "free_days": "Deze dagen worden apart geleerd van je werkdagen.",
+          "mix": "Combineert de ochtend van de ene dag met de avond van een andere. Uit: altijd één echte dag, met speling.",
+          "day_start": "Kies een uur waarop iedereen slaapt. Zo hoort een late avond bij de juiste dag.",
+          "fallback": "Met de gekozen lampen, tussen valavond en slapengaan. Uit: niets doen tot er iets geleerd is.",
+          "wake": "Enkel voor de gewone avond.",
+          "bedtime": "Enkel voor de gewone avond."
         }
       },
-      "player": {
-        "title": "{player}",
-        "description": "Alles is optioneel. Laat je alles leeg, dan gebruikt SimBright het volume, de bron en de zender die het geleerd heeft.",
+      "device": {
+        "title": "Welke toestellen?",
+        "description": "Kies toestellen van dezelfde soort. Ze krijgen allemaal dezelfde instellingen.",
         "data": {
+          "devices": "Toestellen"
+        }
+      },
+      "device_settings": {
+        "title": "Eigen instellingen",
+        "description": "Geldt voor: {devices}. Wat je leeg laat, volgt de algemene instelling of wat geleerd is.",
+        "data": {
+          "window_start": "Enkel tussen",
+          "window_end": "en",
+          "variation": "Speling op de tijden",
+          "max_on": "Hoogstens zo lang aan",
+          "follow_sun": "Volgt de zon",
+          "only_dark": "Enkel als het donker is",
+          "brightness": "Vaste helderheid",
           "media": "Dit afspelen",
           "source": "Bron of app",
           "volume": "Volume",
           "on_entity": "Aanzetten via"
         },
         "data_description": {
+          "window_start": "Gaat voor op de algemene uren.",
+          "window_end": "Mag na middernacht zijn.",
+          "variation": "0 = precies op het geleerde uur, op enkele seconden na.",
+          "max_on": "Per keer dat het aangaat.",
+          "follow_sun": "Leren: SimBright zoekt zelf uit of dit toestel de zon volgt of de klok.",
+          "only_dark": "Tussen zonsondergang en zonsopgang.",
+          "brightness": "Leeg = de helderheid die geleerd is.",
           "media": "Kies eerst dezelfde speler en daarna een zender, afspeellijst of bestand. Is het gedaan, dan begint het opnieuw.",
           "source": "De naam zoals de speler ze zelf gebruikt.",
-          "volume": "Laat leeg voor het geleerde volume.",
+          "volume": "Leeg = het geleerde volume.",
           "on_entity": "Enkel nodig als Home Assistant het toestel niet zelf kan aanzetten. Bijvoorbeeld een script of een schakelaar voor Wake on LAN."
         }
       }
     },
     "error": {
       "no_devices": "Kies minstens één toestel.",
-      "other_player": "Kies bij de media dezelfde speler als waarvoor dit scherm geldt."
+      "other_player": "Kies bij de media een speler waarvoor dit scherm geldt.",
+      "also_device": "Een toestel dat meedoet, kan niet ook aangeven of er iemand thuis is.",
+      "half_window": "Vul beide uren in, of laat ze allebei leeg.",
+      "one_kind": "Kies toestellen van dezelfde soort."
     }
   },
   "entity": {
@@ -145,6 +225,48 @@
           "name": "Datum",
           "description": "Standaard morgen."
         }
+      }
+    },
+    "forget": {
+      "name": "Dag vergeten",
+      "description": "Laat een dag niet meer meetellen, bijvoorbeeld een feest. Dit kan niet ongedaan gemaakt worden.",
+      "fields": {
+        "date": {
+          "name": "Datum",
+          "description": "De dag die niet meer meetelt."
+        }
+      }
+    }
+  },
+  "selector": {
+    "away_match": {
+      "options": {
+        "all": "de bewoners weg zijn én het alarm of de schakelaar aan staat",
+        "any": "de bewoners weg zijn óf het alarm of de schakelaar aan staat"
+      }
+    },
+    "on_return": {
+      "options": {
+        "turn_off": "Doven wat de simulatie aanzette",
+        "leave": "Alles laten zoals het is"
+      }
+    },
+    "follow_sun": {
+      "options": {
+        "learn": "Leren",
+        "always": "Altijd",
+        "never": "Nooit, enkel de klok"
+      }
+    },
+    "weekday": {
+      "options": {
+        "mon": "Maandag",
+        "tue": "Dinsdag",
+        "wed": "Woensdag",
+        "thu": "Donderdag",
+        "fri": "Vrijdag",
+        "sat": "Zaterdag",
+        "sun": "Zondag"
       }
     }
   }

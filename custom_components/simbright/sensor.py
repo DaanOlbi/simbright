@@ -9,7 +9,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_track_time_change
 
-from .const import DAY_START, ENOUGH_DAYS
+from .const import CONF_ENOUGH_DAYS
 from .entity import SimBrightEntity
 from .simulator import SimBrightConfigEntry
 
@@ -40,7 +40,9 @@ class StatusSensor(SimBrightEntity, SensorEntity):
         """Geef de status."""
         if self.simulator.active:
             return "simulating"
-        enough = len(self.simulator.learner.learned_days()) >= ENOUGH_DAYS
+        enough = (
+            len(self.simulator.learner.learned_days()) >= self.simulator.options[CONF_ENOUGH_DAYS]
+        )
         return "ready" if enough else "learning"
 
     @property
@@ -67,8 +69,9 @@ class LearnedDaysSensor(SimBrightEntity, SensorEntity):
         def new_day(_now: datetime) -> None:
             self.simulator.notify()
 
+        start = self.simulator.rules.day_start
         self.async_on_remove(
-            async_track_time_change(self.hass, new_day, DAY_START.hour, DAY_START.minute, 10)
+            async_track_time_change(self.hass, new_day, start.hour, start.minute, 10)
         )
 
     @property
@@ -80,10 +83,11 @@ class LearnedDaysSensor(SimBrightEntity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         """Geef de dagen, en welke daarvan ongewoon waren."""
         days = self.simulator.learner.learned_days()
+        free = self.simulator.rules.free_days
         return {
             "unusual_days": [day.day.isoformat() for day in days if day.typical < 0.2],
-            "weekdays": sum(day.day.weekday() < 5 for day in days),
-            "weekend_days": sum(day.day.weekday() >= 5 for day in days),
+            "working_days": sum(day.day.weekday() not in free for day in days),
+            "free_days": sum(day.day.weekday() in free for day in days),
         }
 
 

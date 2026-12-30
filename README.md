@@ -8,8 +8,8 @@ Je kiest zelf welke toestellen meedoen: lampen, rolluiken, tv's, speakers en sch
 
 - SimBright volgt wanneer de gekozen toestellen aan en uit gaan, met helderheid, stand van het rolluik, volume, bron en zender.
 - Bij de installatie leest het de geschiedenis van Home Assistant in. Standaard is dat ongeveer 10 dagen, dus het hoeft meestal niet van nul te beginnen.
-- Het onthoudt 8 weken. Recente dagen tellen zwaarder.
-- Een maandag wordt vooral op maandagen gebaseerd, een zaterdag op het weekend.
+- Het onthoudt standaard 8 weken. Recente dagen tellen zwaarder.
+- Een maandag wordt vooral op maandagen gebaseerd, een vrije dag op je vrije dagen.
 - Per toestel leert het of je de zon volgt of de klok. Een lamp die je bij valavond aansteekt, schuift mee met de zonsondergang.
 - Een feest of een andere ongewone dag telt nauwelijks mee. Dagen waarop niemand thuis was en dagen die SimBright zelf nabootste, tellen niet mee.
 
@@ -37,11 +37,54 @@ Kopieer de map `custom_components/simbright` naar `config/custom_components/simb
 
 ## Instellen
 
-1. **Toestellen**: wat meedoet. Later wijzigen kan via het tandwiel.
-2. **Bewoners**: zijn zij allemaal weg, dan start de simulatie na de ingestelde tijd (standaard 60 minuten). Komt er iemand thuis, dan stopt ze meteen.
-3. **Per tv of speaker**: wat er moet spelen, welke bron of app, het volume en waarmee hij aangezet wordt. Alles mag leeg blijven.
+Alles gebeurt in de schermen van Home Assistant. Bij de installatie zie je de eerste drie schermen, met waarden die meestal goed zijn. Later kom je er via het tandwiel.
 
-Na thuiskomst blijven de lampen nog 10 minuten branden, zodat je niet in het donker binnenkomt. Daarna gaat uit wat SimBright aanzette, behalve wat je intussen zelf schakelde. Rolluiken blijven staan.
+**Toestellen en bewoners**
+
+| Instelling | Standaard |
+|---|---|
+| Toestellen die meedoen | |
+| Bewoners: allemaal weg = niemand thuis | |
+| Alarm, vakantieschakelaar, agenda ...: aan = niemand thuis | |
+
+**Starten, stoppen en grenzen**
+
+| Instelling | Standaard |
+|---|---|
+| Bewoners én alarm, of één van beide | allebei |
+| Starten nadat het huis zo lang leeg is | 60 min |
+| Bij thuiskomst: doven wat de simulatie aanzette, of alles laten | doven |
+| Doven na | 10 min |
+| Speling op de tijden | 12 min |
+| Enkel tussen twee uren | hele dag |
+| Spreiding bij het starten | 120 s |
+
+**Leren**
+
+| Instelling | Standaard |
+|---|---|
+| Hoelang onthouden | 56 dagen |
+| Klaar vanaf | 7 dagen |
+| Vrije dagen (voor wie in het weekend werkt) | zaterdag en zondag |
+| Ochtend en avond van verschillende dagen mengen | aan |
+| Begin van een dag (voor wie 's nachts werkt) | 4 uur |
+| Gewone avond zolang er niets geleerd is, met opstaan en slapengaan | aan, 7 en 23 uur |
+
+**Eén of meer toestellen apart instellen**
+
+| Instelling | Lamp | Rolluik | Schakelaar | Tv of speaker |
+|---|---|---|---|---|
+| Enkel tussen twee uren | ✓ | ✓ | ✓ | ✓ |
+| Eigen speling op de tijden | ✓ | ✓ | ✓ | ✓ |
+| Hoogstens zo lang aan | ✓ | | ✓ | ✓ |
+| Zon volgen: leren, altijd of nooit | ✓ | ✓ | | |
+| Enkel als het donker is | ✓ | | ✓ | |
+| Vaste helderheid | ✓ | | | |
+| Media, bron, vast volume, aanzetten via | | | | ✓ |
+
+Wat je leeg laat, volgt de algemene instelling of wat geleerd is.
+
+Rolluiken blijven bij thuiskomst staan, en wat je zelf schakelde blijft zoals jij het zette.
 
 Kies geen schakelaar van een verwarmingstoestel, kooktoestel, pomp of iets anders dat niet zonder toezicht mag werken.
 
@@ -51,13 +94,13 @@ Kies geen schakelaar van een verwarmingstoestel, kooktoestel, pomp of iets ander
 |---|---|
 | Simulatie | Loopt ze? Ook om zelf te starten en te stoppen |
 | Automatisch starten | Uit: enkel zelf starten |
-| Status | Leert (minder dan 7 bruikbare dagen), Klaar, of Bootst na. De attributen tonen welke toestellen niet volgden |
+| Status | Leert (nog te weinig bruikbare dagen), Klaar, of Bootst na. De attributen tonen welke toestellen niet volgden |
 | Geleerde dagen | Aantal bruikbare dagen |
 | Volgende actie | Wanneer en welk toestel |
 
-Start je de simulatie terwijl je thuis bent, dan gaat binnen 2 minuten uit wat volgens de nagebootste dag niet aan hoort te zijn.
+Start je de simulatie terwijl je thuis bent, dan gaat binnen de ingestelde spreiding (2 minuten) uit wat volgens de nagebootste dag niet aan hoort te zijn.
 
-De actie `simbright.preview` (Ontwikkelhulpmiddelen → Acties) toont een voorbeeld van een nagebootste dag zonder iets te schakelen.
+De actie `simbright.preview` (Ontwikkelhulpmiddelen → Acties) toont een voorbeeld van een nagebootste dag zonder iets te schakelen. Met `simbright.forget` laat je een dag niet meer meetellen, bijvoorbeeld een feest.
 
 ## Philips-tv
 

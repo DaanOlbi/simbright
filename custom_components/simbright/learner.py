@@ -10,7 +10,6 @@ from typing import Any
 
 from homeassistant.const import (
     ATTR_DEVICE_CLASS,
-    STATE_HOME,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
 )
@@ -18,8 +17,8 @@ from homeassistant.core import Event, EventStateChangedData, HomeAssistant, Stat
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
-from .const import KEEP_DAYS
-from .habits import Entry, LearnedDay, learn_days, living_day
+from .habits import Entry, LearnedDay, Rules, learn_days, living_day
+from .presence import indicator_away, person_away
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -65,9 +64,7 @@ def read_state(state: State) -> tuple[int, dict[str, Any]] | None:
         if kind in REPLAYABLE and content:
             extra |= {"t": str(kind), "i": str(content)}
         return 1, extra
-    if value == STATE_HOME:
-        return 1, {}
-    return 0, {}
+    return None
 
 
 def _same(old: Entry, on: int, extra: dict[str, Any]) -> bool:
@@ -90,19 +87,20 @@ class Learner:
         self,
         hass: HomeAssistant,
         devices: list[str],
-        persons: list[str],
+        rules: Rules,
         stored: dict[str, Any],
         changed: Callable[[], None],
     ) -> None:
         self.hass = hass
         self.devices = devices
-        self.persons = persons
+        self.rules = rules
+        self.sources = [*rules.persons, *rules.indicators]
         self.since: float | None = stored.get("since")
         self.simulated: list[list[float]] = stored.get("simulated", [])
         self.log: dict[str, list[Entry]] = {
             e: entries
             for e, entries in stored.get("log", {}).items()
-            if e in devices or e in persons
+            if e in devices or e in self.sources
         }
         self.running_since: float | None = None
         self._changed = changed
@@ -115,14 +113,14 @@ class Learner:
     async def async_start(self) -> Callable[[], None]:
         """Lees de geschiedenis in en volg de toestellen."""
         unsub = async_track_state_change_event(
-            self.hass, [*self.devices, *self.persons], self._on_change
+            self.hass, [*self.devices, *self.sources], self._on_change
         )
         try:
             await self._import_history()
         except Exception:  # noqa: BLE001 - zonder geschiedenis leert SimBright gewoon vanaf nu
             _LOGGER.warning("De geschiedenis kon niet ingelezen worden", exc_info=True)
         now = dt_util.utcnow().timestamp()
-        for entity_id in [*self.devices, *self.persons]:
+        for entity_id in [*self.devices, *self.sources]:
             if state := self.hass.states.get(entity_id):
                 self._add(entity_id, now, state)
         if self.since is None:
@@ -138,9 +136,9 @@ class Learner:
         from homeassistant.components.recorder import get_instance, history
 
         now = dt_util.utcnow()
-        oldest = now - timedelta(days=KEEP_DAYS)
+        oldest = now - timedelta(days=self.rules.keep_days)
         found: list[float] = []
-        for entity_id in [*self.devices, *self.persons]:
+        for entity_id in [*self.devices, *self.sources]:
             known = self.log.get(entity_id, [])
             start = max(oldest, dt_util.utc_from_timestamp(known[-1][0])) if known else oldest
             rows = await get_instance(self.hass).async_add_executor_job(
@@ -178,7 +176,14 @@ class Learner:
             self._changed()
 
     def _add(self, entity_id: str, ts: float, state: State) -> None:
-        if (reading := read_state(state)) is None:
+        reading: tuple[int, dict[str, Any]] | None
+        if entity_id in self.sources:
+            judge = person_away if entity_id in self.rules.persons else indicator_away
+            away = judge(state)
+            reading = None if away is None else (int(not away), {})
+        else:
+            reading = read_state(state)
+        if reading is None:
             return
         on, extra = reading
         entries = self.log.setdefault(entity_id, [])
@@ -193,7 +198,7 @@ class Learner:
         entries.append([round(ts, 1), on, extra])
 
     def _trim(self, now: float) -> None:
-        oldest = now - (KEEP_DAYS + 1) * 86400
+        oldest = now - (self.rules.keep_days + 1) * 86400
         for entries in self.log.values():
             while len(entries) > 1 and entries[1][0] < oldest:
                 entries.pop(0)
@@ -205,13 +210,6 @@ class Learner:
         self._days = None
         self._changed()
 
-    def away_since(self) -> datetime | None:
-        """Sinds wanneer is de laatste vertrokken? Van zone wisselen telt niet mee."""
-        logs = [self.log.get(e) for e in self.persons]
-        if not logs or any(not entries or entries[-1][1] for entries in logs):
-            return None
-        return dt_util.utc_from_timestamp(max(entries[-1][0] for entries in logs))
-
     def device_log(self) -> dict[str, list[Entry]]:
         """Geef het gebruik van de toestellen, zonder de personen."""
         return {e: self.log[e] for e in self.devices if self.log.get(e)}
@@ -219,29 +217,20 @@ class Learner:
     def learned_days(self, now: datetime | None = None) -> list[LearnedDay]:
         """Geef de bruikbare dagen; wordt één keer per woondag berekend."""
         now = now or dt_util.utcnow()
-        tz = dt_util.get_default_time_zone()
-        key = (living_day(now, tz), len(self.simulated), self.running_since)
+        key = (living_day(now, self.rules), len(self.simulated), self.running_since)
         if self._days is None or self._days[0] != key:
             self._trim(now.timestamp())
-            presence = {e: self.log.get(e, []) for e in self.persons}
+            presence = {e: self.log.get(e, []) for e in self.sources}
             simulated = list(self.simulated)
             if self.running_since is not None:
                 simulated.append([self.running_since, now.timestamp()])
             days = learn_days(
-                self.device_log(), presence, simulated, self.since or now.timestamp(), now, tz
+                self.device_log(),
+                presence,
+                simulated,
+                self.since or now.timestamp(),
+                now,
+                self.rules,
             )
             self._days = (key, days)
         return self._days[1]
-
-
-def anyone_home(hass: HomeAssistant, persons: list[str]) -> bool:
-    """Is er zeker iemand thuis?"""
-    return any((s := hass.states.get(e)) and s.state == STATE_HOME for e in persons)
-
-
-def everyone_away(hass: HomeAssistant, persons: list[str]) -> bool:
-    """Is zeker iedereen weg? Een onbekende plaats telt niet als weg."""
-    states = [hass.states.get(e) for e in persons]
-    return bool(states) and all(
-        s and s.state not in (STATE_HOME, STATE_UNKNOWN, STATE_UNAVAILABLE) for s in states
-    )

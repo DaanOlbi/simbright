@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import date, datetime, time, timedelta
 from random import Random
 from typing import Any
@@ -30,25 +30,41 @@ from homeassistant.util import dt as dt_util
 from .actions import ActionError, async_apply
 from .const import (
     CONF_AWAY_DELAY,
+    CONF_AWAY_ENTITIES,
+    CONF_AWAY_MATCH,
     CONF_BEDTIME,
+    CONF_DAY_START,
+    CONF_DEVICE_SETTINGS,
     CONF_DEVICES,
+    CONF_FALLBACK,
+    CONF_FOLLOW_SUN,
+    CONF_FREE_DAYS,
+    CONF_KEEP_DAYS,
     CONF_LINGER,
+    CONF_MAX_ON,
     CONF_MEDIA,
+    CONF_MIX,
+    CONF_ON_RETURN,
+    CONF_ONLY_DARK,
     CONF_PERSONS,
-    CONF_PLAYERS,
+    CONF_SPREAD,
     CONF_VARIATION,
     CONF_WAKE,
-    DEFAULT_AWAY_DELAY,
-    DEFAULT_BEDTIME,
-    DEFAULT_LINGER,
-    DEFAULT_VARIATION,
-    DEFAULT_WAKE,
+    CONF_WINDOW_END,
+    CONF_WINDOW_START,
+    DEFAULTS,
     DOMAIN,
+    MATCH_ANY,
+    RETURN_OFF,
     SAVE_DELAY,
+    SUN_LEARN,
+    WEEKDAYS,
 )
 from .habits import (
+    DeviceRules,
     Event,
     Plan,
+    Rules,
     clock_offset,
     day_start,
     default_plan,
@@ -56,11 +72,45 @@ from .habits import (
     make_plan,
     to_datetime,
 )
-from .learner import Learner, anyone_home, everyone_away, read_state
+from .learner import Learner, read_state
+from .presence import indicator_away, nobody_home, person_away
 
 _LOGGER = logging.getLogger(__name__)
 
 type SimBrightConfigEntry = ConfigEntry[Simulator]
+
+
+def _window(settings: Mapping[str, Any]) -> tuple[time, time] | None:
+    start, end = settings.get(CONF_WINDOW_START), settings.get(CONF_WINDOW_END)
+    if not start or not end:
+        return None
+    return time.fromisoformat(start), time.fromisoformat(end)
+
+
+def read_rules(options: Mapping[str, Any]) -> Rules:
+    """Vertaal de instellingen naar regels voor leren en nabootsen."""
+    return Rules(
+        tz=dt_util.get_default_time_zone(),
+        day_start=time.fromisoformat(options[CONF_DAY_START]),
+        keep_days=int(options[CONF_KEEP_DAYS]),
+        free_days=frozenset(WEEKDAYS.index(day) for day in options[CONF_FREE_DAYS]),
+        mix=options[CONF_MIX],
+        variation=options[CONF_VARIATION],
+        window=_window(options),
+        away_any=options[CONF_AWAY_MATCH] == MATCH_ANY,
+        persons=tuple(options.get(CONF_PERSONS, [])),
+        indicators=tuple(options.get(CONF_AWAY_ENTITIES, [])),
+        devices={
+            entity_id: DeviceRules(
+                window=_window(own),
+                max_on=own.get(CONF_MAX_ON),
+                variation=own.get(CONF_VARIATION),
+                follow_sun=own.get(CONF_FOLLOW_SUN, SUN_LEARN),
+                only_dark=own.get(CONF_ONLY_DARK, False),
+            )
+            for entity_id, own in options.get(CONF_DEVICE_SETTINGS, {}).items()
+        },
+    )
 
 
 class Simulator:
@@ -69,10 +119,11 @@ class Simulator:
     def __init__(self, hass: HomeAssistant, entry: SimBrightConfigEntry) -> None:
         self.hass = hass
         self.entry = entry
-        options = entry.options
-        self.devices: list[str] = options[CONF_DEVICES]
-        self.persons: list[str] = options.get(CONF_PERSONS, [])
-        self.players: dict[str, dict[str, Any]] = options.get(CONF_PLAYERS, {})
+        self.options: dict[str, Any] = {**DEFAULTS, **entry.options}
+        self.devices: list[str] = self.options[CONF_DEVICES]
+        self.settings: dict[str, dict[str, Any]] = self.options.get(CONF_DEVICE_SETTINGS, {})
+        self.rules = read_rules(self.options)
+        self.sources_of_presence = [*self.rules.persons, *self.rules.indicators]
         self.signal = f"{DOMAIN}_{entry.entry_id}"
         self.rng = Random()
 
@@ -85,6 +136,8 @@ class Simulator:
         self._started_at: float | None = None
         self._started_home = False
         self._suppressed = False
+        self._away_since: datetime | None = None
+        self._empty: bool | None = None
         self._recent: list[date] = []
         self._plan: Plan | None = None
         self._pending: list[Event] = []
@@ -104,10 +157,12 @@ class Simulator:
         """Lees wat bewaard is; de rest volgt als Home Assistant gestart is."""
         stored = await self._store.async_load() or {}
         self.learner = Learner(
-            self.hass, self.devices, self.persons, stored.get("learner", {}), self._save_later
+            self.hass, self.devices, self.rules, stored.get("learner", {}), self._save_later
         )
         self.auto = stored.get("auto", True)
         self._suppressed = stored.get("suppressed", False)
+        if since := stored.get("away_since"):
+            self._away_since = dt_util.utc_from_timestamp(since)
         self._recent = [date.fromisoformat(day) for day in stored.get("recent", [])]
         if run := stored.get("run"):
             self.active = True
@@ -119,21 +174,28 @@ class Simulator:
                 [Event(*event) for event in run["events"] if event[1] in self.devices],
                 [date.fromisoformat(day) for day in run["sources"]],
             )
+            if run.get("options") != self._plan_options():
+                # Met andere instellingen hoort ook een andere dag.
+                self._plan = None
         self._unsubs.append(async_at_started(self.hass, self._on_started))
 
     async def _on_started(self, _hass: HomeAssistant) -> None:
         self._unsubs.append(await self.learner.async_start())
-        if self.persons:
+        if self.sources_of_presence:
             self._unsubs.append(
-                async_track_state_change_event(self.hass, self.persons, self._on_person)
+                async_track_state_change_event(
+                    self.hass, self.sources_of_presence, self._on_presence
+                )
             )
+        self._empty = self.house_empty()
+        self._note_away()
         if players := [e for e in self.devices if e.startswith("media_player.")]:
             self._unsubs.append(async_track_state_change_event(self.hass, players, self._on_player))
         if self.active:
-            if not self._started_home and anyone_home(self.hass, self.persons):
+            if not self._started_home and self._empty is False:
                 self.stop()
             else:
-                today = living_day(dt_util.utcnow(), dt_util.get_default_time_zone())
+                today = living_day(dt_util.utcnow(), self.rules)
                 self._begin(self._plan if self._plan and self._plan.day == today else None)
         self._check_away()
         self.notify()
@@ -148,14 +210,21 @@ class Simulator:
                 "day": self._plan.day.isoformat(),
                 "events": [[e.at, e.entity_id, e.on, e.extra] for e in self._plan.events],
                 "sources": [day.isoformat() for day in self._plan.sources],
+                "options": self._plan_options(),
             }
         return {
             "learner": self.learner.as_dict(),
             "auto": self.auto,
             "suppressed": self._suppressed,
+            "away_since": self._away_since.timestamp() if self._away_since else None,
             "recent": [day.isoformat() for day in self._recent],
             "run": run,
         }
+
+    def _plan_options(self) -> dict[str, Any]:
+        """Geef alles waar het verloop van een dag van afhangt."""
+        ignored = (CONF_AWAY_DELAY, CONF_LINGER, CONF_ON_RETURN)
+        return {key: value for key, value in self.options.items() if key not in ignored}
 
     @callback
     def _save_later(self) -> None:
@@ -194,16 +263,35 @@ class Simulator:
         self._save_soon()
         self.notify()
 
+    def house_empty(self) -> bool | None:
+        """Is er niemand thuis? Niets als het niet zeker is."""
+        states = self.hass.states
+        return nobody_home(
+            [person_away(states.get(e)) for e in self.rules.persons],
+            [indicator_away(states.get(e)) for e in self.rules.indicators],
+            self.rules.away_any,
+        )
+
     @callback
-    def _on_person(self, event: HassEvent[EventStateChangedData]) -> None:
-        old, new = event.data["old_state"], event.data["new_state"]
-        came_home = new and new.state == "home" and (old is None or old.state != "home")
-        if came_home:
+    def _note_away(self) -> None:
+        """Onthoud sinds wanneer het huis leeg is; van zone wisselen verandert dat niet."""
+        if self._empty is False:
+            self._away_since = None
+        elif self._empty and self._away_since is None:
+            states = [self.hass.states.get(e) for e in self.sources_of_presence]
+            self._away_since = max(state.last_changed for state in states if state)
+            self._save_soon()
+
+    @callback
+    def _on_presence(self, _event: HassEvent[EventStateChangedData]) -> None:
+        before, self._empty = self._empty, self.house_empty()
+        self._note_away()
+        if self._empty is False and before is not False:
             self._suppressed = False
-            # Een tracker die even wegviel, is geen thuiskomst als er al iemand was.
+            # Wie de simulatie thuis startte, wil ze nog niet kwijt.
             if self.active and not self._started_home:
                 self.stop()
-        if everyone_away(self.hass, self.persons):
+        if self._empty:
             self._started_home = False
         self._check_away()
 
@@ -212,18 +300,9 @@ class Simulator:
         if self._away_timer:
             self._away_timer()
             self._away_timer = None
-        if (
-            not self.auto
-            or self.active
-            or self._suppressed
-            or not everyone_away(self.hass, self.persons)
-        ):
+        if not self.auto or self.active or self._suppressed or not self._empty:
             return
-        since = self.learner.away_since() or max(
-            self.hass.states.get(e).last_changed for e in self.persons
-        )
-        delay = timedelta(minutes=self.entry.options.get(CONF_AWAY_DELAY, DEFAULT_AWAY_DELAY))
-        when = since + delay
+        when = self._away_since + timedelta(minutes=self.options[CONF_AWAY_DELAY])
         if when <= dt_util.utcnow():
             self.start()
             return
@@ -232,7 +311,7 @@ class Simulator:
     @callback
     def _on_away(self, _now: datetime) -> None:
         self._away_timer = None
-        if everyone_away(self.hass, self.persons):
+        if self._empty:
             self.start()
 
     # De simulatie zelf
@@ -244,7 +323,7 @@ class Simulator:
             return
         self.active = True
         self._started_at = self.learner.running_since = dt_util.utcnow().timestamp()
-        self._started_home = not self.persons or not everyone_away(self.hass, self.persons)
+        self._started_home = self.house_empty() is not True
         self.failures = {}
         if self._linger_timer:
             self._linger_timer()
@@ -259,7 +338,7 @@ class Simulator:
     @callback
     def stop(self, by_user: bool = False) -> None:
         """Stop, en doof na een tijdje wat de simulatie aangestoken heeft."""
-        if by_user and everyone_away(self.hass, self.persons):
+        if by_user and self.house_empty():
             self._suppressed = True
         if not self.active:
             return
@@ -273,8 +352,10 @@ class Simulator:
         self._desired = {}
         self._plan = None
         self._started_at = None
+        if self.options[CONF_ON_RETURN] != RETURN_OFF:
+            self._turned_on = set()
         if self._turned_on:
-            delay = self.entry.options.get(CONF_LINGER, DEFAULT_LINGER)
+            delay = self.options[CONF_LINGER]
 
             @callback
             def linger(_now: datetime) -> None:
@@ -298,20 +379,20 @@ class Simulator:
 
     def make_plan(self, day: date) -> Plan:
         """Maak een dag, geleerd als het kan en anders een gewone avond."""
-        tz = dt_util.get_default_time_zone()
-        options = self.entry.options
+        options = self.options
         plan = make_plan(
             self.learner.device_log(),
             self.learner.learned_days(),
             day,
             self._recent,
             self._sun_times,
-            tz,
-            options.get(CONF_VARIATION, DEFAULT_VARIATION),
+            self.rules,
             self.rng,
         )
         if plan:
             return plan
+        if not options[CONF_FALLBACK]:
+            return Plan(day, [], [])
         lamps = [e for e in self.devices if e.startswith("light.")] or [
             e for e in self.devices if e.startswith("switch.")
         ]
@@ -319,8 +400,9 @@ class Simulator:
             lamps,
             day,
             self._sun_times,
-            time.fromisoformat(options.get(CONF_WAKE, DEFAULT_WAKE)),
-            time.fromisoformat(options.get(CONF_BEDTIME, DEFAULT_BEDTIME)),
+            time.fromisoformat(options[CONF_WAKE]),
+            time.fromisoformat(options[CONF_BEDTIME]),
+            self.rules,
             self.rng,
         )
 
@@ -329,19 +411,20 @@ class Simulator:
         down = get_astral_event_date(self.hass, "sunset", day)
         if rise is None or down is None:
             return None
-        tz = dt_util.get_default_time_zone()
-        return clock_offset(rise, day, tz), clock_offset(down, day, tz)
+        return (
+            clock_offset(rise, day, self.rules) % 86400,
+            clock_offset(down, day, self.rules) % 86400,
+        )
 
     @callback
     def _begin(self, plan: Plan | None) -> None:
         """Pik in op het punt van de dag waar het nu is."""
-        tz = dt_util.get_default_time_zone()
         now = dt_util.utcnow()
-        day = living_day(now, tz)
+        day = living_day(now, self.rules)
         if plan is None:
             plan = self._new_plan(day)
         self._plan = plan
-        offset = clock_offset(now, day, tz)
+        offset = clock_offset(now, day, self.rules)
         current: dict[str, Event] = {}
         later = []
         for event in plan.events:
@@ -352,7 +435,7 @@ class Simulator:
         # Niet alles tegelijk: dat valt van buiten op.
         catch_up = []
         for event in current.values():
-            at = offset + self.rng.uniform(3, 120)
+            at = offset + self.rng.uniform(1, max(2, self.options[CONF_SPREAD]))
             following = [e.at for e in later if e.entity_id == event.entity_id]
             if not following or at < min(following):
                 catch_up.append(Event(at, event.entity_id, event.on, event.extra))
@@ -369,7 +452,7 @@ class Simulator:
         if not self.active or not self._plan or not self._pending:
             return None
         event = self._pending[0]
-        return to_datetime(event.at, self._plan.day, dt_util.get_default_time_zone()), event
+        return to_datetime(event.at, self._plan.day, self.rules), event
 
     @property
     def sources(self) -> list[date]:
@@ -383,21 +466,19 @@ class Simulator:
         if upcoming := self.next_event():
             when = upcoming[0]
         else:
-            tz = dt_util.get_default_time_zone()
-            when = day_start(self._plan.day + timedelta(days=1), tz)
+            when = day_start(self._plan.day + timedelta(days=1), self.rules)
         self._timer = async_track_point_in_utc_time(self.hass, self._on_timer, when)
 
     @callback
     def _on_timer(self, _now: datetime) -> None:
         self._timer = None
-        tz = dt_util.get_default_time_zone()
         now = dt_util.utcnow()
-        today = living_day(now, tz)
+        today = living_day(now, self.rules)
         if self._plan.day != today:
             self._plan = self._new_plan(today)
             self._pending = list(self._plan.events)
             self._save_soon()
-        offset = clock_offset(now, today, tz) + 0.5
+        offset = clock_offset(now, today, self.rules) + 0.5
         while self._pending and self._pending[0].at <= offset:
             self._run(self._pending.pop(0))
         self._schedule()
@@ -427,7 +508,7 @@ class Simulator:
             if event.on:
                 self._played_at[entity_id] = self.hass.loop.time()
             changed = await async_apply(
-                self.hass, entity_id, event.on, event.extra, self.players.get(entity_id, {})
+                self.hass, entity_id, event.on, event.extra, self.settings.get(entity_id, {})
             )
         except ActionError as err:
             if self.failures.get(entity_id) != str(err):
@@ -458,7 +539,7 @@ class Simulator:
             old.state == "playing"
             and desired
             and desired.on
-            and self.players.get(entity_id, {}).get(CONF_MEDIA)
+            and self.settings.get(entity_id, {}).get(CONF_MEDIA)
             and self.hass.loop.time() - self._played_at.get(entity_id, 0) > 60
         ):
             self._run(desired)

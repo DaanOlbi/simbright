@@ -4,3 +4,9 @@ preview:
       required: false
       selector:
         date:
+forget:
+  fields:
+    date:
+      required: true
+      selector:
+        date:
