@@ -3,14 +3,22 @@
     "step": {
       "user": {
         "title": "Welke toestellen doen mee?",
-        "description": "SimBright leert hoe je deze toestellen gebruikt en bootst dat na als er niemand thuis is.",
+        "description": "Kies per type, ruimte, verdieping, label of groep, en voeg losse toestellen toe als je wilt. Kies je verschillende soorten, dan moet alles kloppen: Lampen + Living = de lampen in de living. Later kun je meer keuzes toevoegen, elk met eigen uitzonderingen.",
         "data": {
-          "devices": "Toestellen",
+          "types": "Type",
+          "areas": "Ruimte",
+          "floors": "Verdieping",
+          "labels": "Label",
+          "groups": "Groep",
+          "devices": "Losse toestellen",
           "persons": "Bewoners",
           "away_entities": "Alarm of afwezigheidsschakelaar"
         },
         "data_description": {
-          "devices": "Lampen, rolluiken, tv's, speakers en schakelaars. Kies geen schakelaar van een verwarmingstoestel, kooktoestel, pomp of iets anders dat niet zonder toezicht mag werken.",
+          "types": "Zonder type doen alle soorten mee. Poorten, deuren en ramen worden nooit vanzelf gekozen.",
+          "labels": "Een label op het toestel, op zijn apparaat of op zijn ruimte.",
+          "groups": "Alle leden van de groep doen mee.",
+          "devices": "Doen altijd mee, wat je hierboven ook kiest. Lampen, rolluiken, tv's, speakers en schakelaars. Kies geen schakelaar van een verwarmingstoestel, kooktoestel, pomp of iets anders dat niet zonder toezicht mag werken.",
           "persons": "Zijn zij allemaal weg, dan kan de simulatie vanzelf starten.",
           "away_entities": "Bijvoorbeeld een ingeschakeld alarm, een vakantieschakelaar of een agenda. Aan betekent: niemand thuis. Laat dit en de bewoners leeg om enkel zelf te starten."
         }
@@ -62,11 +70,13 @@
       }
     },
     "error": {
-      "no_devices": "Kies minstens één toestel.",
+      "no_devices": "Kies minstens één toestel, type, ruimte, label of groep.",
       "other_player": "Kies bij de media een speler waarvoor dit scherm geldt.",
       "also_device": "Een toestel dat meedoet, kan niet ook aangeven of er iemand thuis is.",
       "half_window": "Vul beide uren in, of laat ze allebei leeg.",
-      "one_kind": "Kies toestellen van dezelfde soort."
+      "no_criteria": "Kies minstens één type, ruimte, verdieping, label of groep.",
+      "nothing_matched": "Geen enkel toestel voldoet hieraan.",
+      "nothing_left": "Zo blijft er niets over. Verwijder dan liever de hele keuze."
     }
   },
   "options": {
@@ -74,17 +84,17 @@
       "init": {
         "title": "SimBright aanpassen",
         "menu_options": {
-          "devices": "Toestellen en bewoners",
+          "devices": "Losse toestellen en bewoners",
           "behavior": "Starten, stoppen en grenzen",
           "learning": "Leren",
-          "device": "Eén of meer toestellen apart instellen"
+          "device": "Losse toestellen apart instellen"
         }
       },
       "devices": {
-        "title": "Welke toestellen doen mee?",
-        "description": "SimBright leert hoe je deze toestellen gebruikt en bootst dat na als er niemand thuis is.",
+        "title": "Losse toestellen en bewoners",
+        "description": "Keuzes per type, ruimte, label of groep beheer je op de pagina van de integratie.",
         "data": {
-          "devices": "Toestellen",
+          "devices": "Losse toestellen",
           "persons": "Bewoners",
           "away_entities": "Alarm of afwezigheidsschakelaar"
         },
@@ -141,7 +151,7 @@
       },
       "device": {
         "title": "Welke toestellen?",
-        "description": "Kies toestellen van dezelfde soort. Ze krijgen allemaal dezelfde instellingen.",
+        "description": "Ze krijgen allemaal dezelfde instellingen.",
         "data": {
           "devices": "Toestellen"
         }
@@ -178,11 +188,13 @@
       }
     },
     "error": {
-      "no_devices": "Kies minstens één toestel.",
+      "no_devices": "Kies minstens één toestel, type, ruimte, label of groep.",
       "other_player": "Kies bij de media een speler waarvoor dit scherm geldt.",
       "also_device": "Een toestel dat meedoet, kan niet ook aangeven of er iemand thuis is.",
       "half_window": "Vul beide uren in, of laat ze allebei leeg.",
-      "one_kind": "Kies toestellen van dezelfde soort."
+      "no_criteria": "Kies minstens één type, ruimte, verdieping, label of groep.",
+      "nothing_matched": "Geen enkel toestel voldoet hieraan.",
+      "nothing_left": "Zo blijft er niets over. Verwijder dan liever de hele keuze."
     }
   },
   "entity": {
@@ -208,6 +220,9 @@
       },
       "next_action": {
         "name": "Volgende actie"
+      },
+      "devices": {
+        "name": "Toestellen"
       }
     }
   },
@@ -267,6 +282,148 @@
         "fri": "Vrijdag",
         "sat": "Zaterdag",
         "sun": "Zondag"
+      }
+    },
+    "device_type": {
+      "options": {
+        "light": "Lampen",
+        "cover": "Rolluiken en gordijnen",
+        "switch": "Schakelaars",
+        "tv": "Tv's",
+        "speaker": "Speakers"
+      }
+    },
+    "only_dark": {
+      "options": {
+        "yes": "Ja",
+        "no": "Nee"
+      }
+    }
+  },
+  "config_subentries": {
+    "selection": {
+      "entry_type": "Keuze",
+      "initiate_flow": {
+        "user": "Keuze toevoegen",
+        "reconfigure": "Keuze aanpassen"
+      },
+      "step": {
+        "criteria": {
+          "title": "Welke toestellen horen erbij?",
+          "description": "Kies je verschillende soorten, dan moet alles kloppen: Lampen + Living = de lampen in de living. Nieuwe toestellen die voldoen, doen vanzelf mee.",
+          "data": {
+            "name": "Naam",
+            "types": "Type",
+            "areas": "Ruimte",
+            "floors": "Verdieping",
+            "labels": "Label",
+            "groups": "Groep"
+          },
+          "data_description": {
+            "name": "Leeg = SimBright maakt er zelf een.",
+            "types": "Zonder type doen alle soorten mee. Poorten, deuren en ramen worden nooit vanzelf gekozen.",
+            "labels": "Een label op het toestel, op zijn apparaat of op zijn ruimte.",
+            "groups": "Alle leden van de groep doen mee."
+          }
+        },
+        "exceptions": {
+          "title": "Uitzonderingen",
+          "description": "Gevonden ({count}): {devices}\n\nLaat weg wat niet mag meedoen, zeker een verwarmingstoestel, kooktoestel, pomp of iets anders dat niet zonder toezicht mag werken.",
+          "data": {
+            "exclude": "Doen niet mee"
+          },
+          "data_description": {
+            "exclude": "Geldt enkel voor deze keuze. Via een andere keuze kan het toestel nog altijd meedoen."
+          }
+        },
+        "settings": {
+          "title": "Instellingen van deze keuze",
+          "description": "Geldt voor: {devices}. Wat je leeg laat, volgt de algemene instelling of wat geleerd is.",
+          "data": {
+            "window_start": "Enkel tussen",
+            "window_end": "en",
+            "variation": "Speling op de tijden",
+            "max_on": "Hoogstens zo lang aan",
+            "follow_sun": "Volgt de zon",
+            "only_dark": "Enkel als het donker is",
+            "brightness": "Vaste helderheid",
+            "media": "Dit afspelen",
+            "source": "Bron of app",
+            "volume": "Volume",
+            "on_entity": "Aanzetten via"
+          },
+          "data_description": {
+            "window_start": "Gaat voor op de algemene uren.",
+            "window_end": "Mag na middernacht zijn.",
+            "variation": "0 = precies op het geleerde uur, op enkele seconden na.",
+            "max_on": "Per keer dat het aangaat.",
+            "follow_sun": "Leren: SimBright zoekt zelf uit of dit toestel de zon volgt of de klok.",
+            "only_dark": "Tussen zonsondergang en zonsopgang.",
+            "brightness": "Leeg = de helderheid die geleerd is.",
+            "media": "Kies eerst dezelfde speler en daarna een zender, afspeellijst of bestand. Is het gedaan, dan begint het opnieuw.",
+            "source": "De naam zoals de speler ze zelf gebruikt.",
+            "volume": "Leeg = het geleerde volume.",
+            "on_entity": "Enkel nodig als Home Assistant het toestel niet zelf kan aanzetten. Bijvoorbeeld een script of een schakelaar voor Wake on LAN."
+          }
+        },
+        "device": {
+          "title": "Welke toestellen krijgen iets anders?",
+          "description": "Nu met eigen instellingen: {special}",
+          "data": {
+            "devices": "Toestellen"
+          }
+        },
+        "device_settings": {
+          "title": "Eigen instellingen",
+          "description": "Geldt voor: {devices}. Wat je leeg laat, volgt de algemene instelling of wat geleerd is.",
+          "data": {
+            "window_start": "Enkel tussen",
+            "window_end": "en",
+            "variation": "Speling op de tijden",
+            "max_on": "Hoogstens zo lang aan",
+            "follow_sun": "Volgt de zon",
+            "only_dark": "Enkel als het donker is",
+            "brightness": "Vaste helderheid",
+            "media": "Dit afspelen",
+            "source": "Bron of app",
+            "volume": "Volume",
+            "on_entity": "Aanzetten via"
+          },
+          "data_description": {
+            "window_start": "Gaat voor op de algemene uren.",
+            "window_end": "Mag na middernacht zijn.",
+            "variation": "0 = precies op het geleerde uur, op enkele seconden na.",
+            "max_on": "Per keer dat het aangaat.",
+            "follow_sun": "Leren: SimBright zoekt zelf uit of dit toestel de zon volgt of de klok.",
+            "only_dark": "Tussen zonsondergang en zonsopgang.",
+            "brightness": "Leeg = de helderheid die geleerd is.",
+            "media": "Kies eerst dezelfde speler en daarna een zender, afspeellijst of bestand. Is het gedaan, dan begint het opnieuw.",
+            "source": "De naam zoals de speler ze zelf gebruikt.",
+            "volume": "Leeg = het geleerde volume.",
+            "on_entity": "Enkel nodig als Home Assistant het toestel niet zelf kan aanzetten. Bijvoorbeeld een script of een schakelaar voor Wake on LAN."
+          }
+        },
+        "reconfigure": {
+          "title": "Keuze aanpassen",
+          "menu_options": {
+            "criteria": "Welke toestellen erbij horen",
+            "exceptions": "Uitzonderingen: wat niet meedoet",
+            "settings": "Instellingen van deze keuze",
+            "device": "Uitzonderingen: toestellen met eigen instellingen"
+          }
+        }
+      },
+      "error": {
+        "no_devices": "Kies minstens één toestel, type, ruimte, label of groep.",
+        "other_player": "Kies bij de media een speler waarvoor dit scherm geldt.",
+        "also_device": "Een toestel dat meedoet, kan niet ook aangeven of er iemand thuis is.",
+        "half_window": "Vul beide uren in, of laat ze allebei leeg.",
+        "no_criteria": "Kies minstens één type, ruimte, verdieping, label of groep.",
+        "nothing_matched": "Geen enkel toestel voldoet hieraan.",
+        "nothing_left": "Zo blijft er niets over. Verwijder dan liever de hele keuze."
+      },
+      "abort": {
+        "reconfigure_successful": "De keuze is aangepast."
       }
     }
   }

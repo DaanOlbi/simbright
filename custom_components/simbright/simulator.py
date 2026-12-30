@@ -10,6 +10,7 @@ from random import Random
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import (
     CALLBACK_TYPE,
     EventStateChangedData,
@@ -17,6 +18,10 @@ from homeassistant.core import (
     callback,
 )
 from homeassistant.core import Event as HassEvent
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import (
     async_track_point_in_utc_time,
@@ -34,8 +39,6 @@ from .const import (
     CONF_AWAY_MATCH,
     CONF_BEDTIME,
     CONF_DAY_START,
-    CONF_DEVICE_SETTINGS,
-    CONF_DEVICES,
     CONF_FALLBACK,
     CONF_FOLLOW_SUN,
     CONF_FREE_DAYS,
@@ -52,11 +55,14 @@ from .const import (
     CONF_WAKE,
     CONF_WINDOW_END,
     CONF_WINDOW_START,
+    DARK_YES,
     DEFAULTS,
     DOMAIN,
     MATCH_ANY,
+    RECHECK_DELAY,
     RETURN_OFF,
     SAVE_DELAY,
+    SUBENTRY_SELECTION,
     SUN_LEARN,
     WEEKDAYS,
 )
@@ -74,6 +80,7 @@ from .habits import (
 )
 from .learner import Learner, read_state
 from .presence import indicator_away, nobody_home, person_away
+from .selection import Chosen, chosen_groups, groups_ready, resolve
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -87,7 +94,7 @@ def _window(settings: Mapping[str, Any]) -> tuple[time, time] | None:
     return time.fromisoformat(start), time.fromisoformat(end)
 
 
-def read_rules(options: Mapping[str, Any]) -> Rules:
+def read_rules(options: Mapping[str, Any], settings: Mapping[str, Mapping[str, Any]]) -> Rules:
     """Vertaal de instellingen naar regels voor leren en nabootsen."""
     return Rules(
         tz=dt_util.get_default_time_zone(),
@@ -106,9 +113,9 @@ def read_rules(options: Mapping[str, Any]) -> Rules:
                 max_on=own.get(CONF_MAX_ON),
                 variation=own.get(CONF_VARIATION),
                 follow_sun=own.get(CONF_FOLLOW_SUN, SUN_LEARN),
-                only_dark=own.get(CONF_ONLY_DARK, False),
+                only_dark=own.get(CONF_ONLY_DARK) == DARK_YES,
             )
-            for entity_id, own in options.get(CONF_DEVICE_SETTINGS, {}).items()
+            for entity_id, own in settings.items()
         },
     )
 
@@ -120,9 +127,13 @@ class Simulator:
         self.hass = hass
         self.entry = entry
         self.options: dict[str, Any] = {**DEFAULTS, **entry.options}
-        self.devices: list[str] = self.options[CONF_DEVICES]
-        self.settings: dict[str, dict[str, Any]] = self.options.get(CONF_DEVICE_SETTINGS, {})
-        self.rules = read_rules(self.options)
+        self.selections = [
+            (subentry.title, subentry.data)
+            for subentry in entry.subentries.values()
+            if subentry.subentry_type == SUBENTRY_SELECTION
+        ]
+        self.chosen = Chosen()
+        self.rules = read_rules(self.options, {})
         self.sources_of_presence = [*self.rules.persons, *self.rules.indicators]
         self.signal = f"{DOMAIN}_{entry.entry_id}"
         self.rng = Random()
@@ -140,6 +151,7 @@ class Simulator:
         self._empty: bool | None = None
         self._recent: list[date] = []
         self._plan: Plan | None = None
+        self._stored_options: dict[str, Any] | None = None
         self._pending: list[Event] = []
         self._desired: dict[str, Event] = {}
         self._turned_on: set[str] = set()
@@ -151,13 +163,75 @@ class Simulator:
         self._unsubs: list[Callable[[], None]] = []
         self.learner: Learner
 
+    @property
+    def devices(self) -> list[str]:
+        """Geef de toestellen die meedoen."""
+        return list(self.chosen.settings)
+
+    @property
+    def settings(self) -> dict[str, dict[str, Any]]:
+        """Geef per toestel wat er anders is."""
+        return self.chosen.settings
+
+    # Welke toestellen meedoen
+
+    def _choose(self) -> None:
+        self.chosen = resolve(self.hass, self.options, self.selections)
+        self.rules = read_rules(self.options, self.chosen.settings)
+        self.learner.devices = self.devices
+        self.learner.rules = self.rules
+
+    @callback
+    def _watch_choices(self) -> None:
+        """Laat een nieuw toestel met het juiste type of label vanzelf meedoen."""
+        if not self.selections:
+            return
+        recheck = Debouncer(
+            self.hass,
+            _LOGGER,
+            cooldown=RECHECK_DELAY,
+            immediate=False,
+            function=self._recheck,
+        )
+
+        @callback
+        def changed(_event: HassEvent[Any]) -> None:
+            recheck.async_schedule_call()
+
+        for event_type in (
+            ar.EVENT_AREA_REGISTRY_UPDATED,
+            dr.EVENT_DEVICE_REGISTRY_UPDATED,
+            er.EVENT_ENTITY_REGISTRY_UPDATED,
+        ):
+            self._unsubs.append(self.hass.bus.async_listen(event_type, changed))
+        if groups := chosen_groups(self.selections):
+
+            @callback
+            def group_changed(event: HassEvent[EventStateChangedData]) -> None:
+                old, new = event.data["old_state"], event.data["new_state"]
+                members = [s.attributes.get(ATTR_ENTITY_ID) if s else None for s in (old, new)]
+                if members[0] != members[1]:
+                    recheck.async_schedule_call()
+
+            self._unsubs.append(async_track_state_change_event(self.hass, groups, group_changed))
+        self._unsubs.append(recheck.async_shutdown)
+        # Een groep of toestel kan tijdens het starten nog bijgekomen zijn.
+        recheck.async_schedule_call()
+
+    @callback
+    def _recheck(self) -> None:
+        if not groups_ready(self.hass, chosen_groups(self.selections)):
+            return
+        if resolve(self.hass, self.options, self.selections).settings != self.chosen.settings:
+            self.hass.config_entries.async_schedule_reload(self.entry.entry_id)
+
     # Starten en bewaren
 
     async def async_setup(self) -> None:
         """Lees wat bewaard is; de rest volgt als Home Assistant gestart is."""
         stored = await self._store.async_load() or {}
         self.learner = Learner(
-            self.hass, self.devices, self.rules, stored.get("learner", {}), self._save_later
+            self.hass, [], self.rules, stored.get("learner", {}), self._save_later
         )
         self.auto = stored.get("auto", True)
         self._suppressed = stored.get("suppressed", False)
@@ -168,19 +242,22 @@ class Simulator:
             self.active = True
             self._started_at = self.learner.running_since = run["started_at"]
             self._started_home = run["started_home"]
-            self._turned_on = set(run["turned_on"]) & set(self.devices)
+            self._turned_on = set(run["turned_on"])
             self._plan = Plan(
                 date.fromisoformat(run["day"]),
-                [Event(*event) for event in run["events"] if event[1] in self.devices],
+                [Event(*event) for event in run["events"]],
                 [date.fromisoformat(day) for day in run["sources"]],
             )
-            if run.get("options") != self._plan_options():
-                # Met andere instellingen hoort ook een andere dag.
-                self._plan = None
+            self._stored_options = run.get("options")
         self._unsubs.append(async_at_started(self.hass, self._on_started))
 
     async def _on_started(self, _hass: HomeAssistant) -> None:
+        self._choose()
+        if self._stored_options != self._plan_options():
+            # Met andere instellingen of toestellen hoort ook een andere dag.
+            self._plan = None
         self._unsubs.append(await self.learner.async_start())
+        self._watch_choices()
         if self.sources_of_presence:
             self._unsubs.append(
                 async_track_state_change_event(
@@ -224,7 +301,8 @@ class Simulator:
     def _plan_options(self) -> dict[str, Any]:
         """Geef alles waar het verloop van een dag van afhangt."""
         ignored = (CONF_AWAY_DELAY, CONF_LINGER, CONF_ON_RETURN)
-        return {key: value for key, value in self.options.items() if key not in ignored}
+        options = {key: value for key, value in self.options.items() if key not in ignored}
+        return options | {"chosen": self.chosen.settings}
 
     @callback
     def _save_later(self) -> None:

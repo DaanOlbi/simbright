@@ -15,6 +15,9 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_DEVICE_SETTINGS,
+    CONF_ONLY_DARK,
+    DARK_NO,
+    DARK_YES,
     DOMAIN,
     PLATFORMS,
     SERVICE_FORGET,
@@ -79,8 +82,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: SimBrightConfigEntry) -> bool:
-    """Neem de instellingen van 0.1.0 over."""
-    if entry.version > 2:
+    """Neem de instellingen van oudere versies over."""
+    if entry.version > 3:
         return False
     if entry.version == 1:
         options = dict(entry.options)
@@ -88,6 +91,16 @@ async def async_migrate_entry(hass: HomeAssistant, entry: SimBrightConfigEntry) 
             entity_id: own for entity_id, own in options.pop("players", {}).items() if own
         }
         hass.config_entries.async_update_entry(entry, options=options, version=2)
+    if entry.version == 2:
+        options = dict(entry.options)
+        options[CONF_DEVICE_SETTINGS] = {
+            entity_id: {
+                key: (DARK_YES if value else DARK_NO) if key == CONF_ONLY_DARK else value
+                for key, value in own.items()
+            }
+            for entity_id, own in options.get(CONF_DEVICE_SETTINGS, {}).items()
+        }
+        hass.config_entries.async_update_entry(entry, options=options, version=3)
     return True
 
 
@@ -97,7 +110,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: SimBrightConfigEntry) ->
     await simulator.async_setup()
     entry.runtime_data = simulator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
+
+
+async def _async_reload(hass: HomeAssistant, entry: SimBrightConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: SimBrightConfigEntry) -> bool:

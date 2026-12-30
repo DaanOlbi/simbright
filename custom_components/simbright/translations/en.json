@@ -3,14 +3,22 @@
     "step": {
       "user": {
         "title": "Which devices take part?",
-        "description": "SimBright learns how you use these devices and imitates that when nobody is home.",
+        "description": "Pick by type, area, floor, label or group, and add separate devices if you like. If you combine kinds, all must match: Lights + Living room = the lights in the living room. You can add more selections later, each with its own exceptions.",
         "data": {
-          "devices": "Devices",
+          "types": "Type",
+          "areas": "Area",
+          "floors": "Floor",
+          "labels": "Label",
+          "groups": "Group",
+          "devices": "Separate devices",
           "persons": "Residents",
           "away_entities": "Alarm or away switch"
         },
         "data_description": {
-          "devices": "Lights, covers, TVs, speakers and switches. Do not pick a switch that controls a heater, cooking appliance, pump or anything else that should not run unattended.",
+          "types": "Without a type, all kinds take part. Gates, doors and windows are never picked automatically.",
+          "labels": "A label on the entity, its device or its area.",
+          "groups": "All members of the group take part.",
+          "devices": "Always take part, whatever you pick above. Lights, covers, TVs, speakers and switches. Do not pick a switch that controls a heater, cooking appliance, pump or anything else that should not run unattended.",
           "persons": "When all of them are away, the simulation can start by itself.",
           "away_entities": "For example an armed alarm, a holiday switch or a calendar. On means: nobody home. Leave this and the residents empty to start only by hand."
         }
@@ -62,11 +70,13 @@
       }
     },
     "error": {
-      "no_devices": "Pick at least one device.",
+      "no_devices": "Pick at least one device, type, area, label or group.",
       "other_player": "For the media, pick a player this screen is about.",
       "also_device": "A device that takes part cannot also tell whether someone is home.",
       "half_window": "Fill in both times, or leave both empty.",
-      "one_kind": "Pick devices of the same kind."
+      "no_criteria": "Pick at least one type, area, floor, label or group.",
+      "nothing_matched": "No device matches this.",
+      "nothing_left": "Nothing would be left. Delete the whole selection instead."
     }
   },
   "options": {
@@ -74,17 +84,17 @@
       "init": {
         "title": "Adjust SimBright",
         "menu_options": {
-          "devices": "Devices and residents",
+          "devices": "Separate devices and residents",
           "behavior": "Starting, stopping and limits",
           "learning": "Learning",
-          "device": "Set one or more devices separately"
+          "device": "Set separate devices individually"
         }
       },
       "devices": {
-        "title": "Which devices take part?",
-        "description": "SimBright learns how you use these devices and imitates that when nobody is home.",
+        "title": "Separate devices and residents",
+        "description": "Selections by type, area, label or group are managed on the integration page.",
         "data": {
-          "devices": "Devices",
+          "devices": "Separate devices",
           "persons": "Residents",
           "away_entities": "Alarm or away switch"
         },
@@ -141,7 +151,7 @@
       },
       "device": {
         "title": "Which devices?",
-        "description": "Pick devices of the same kind. They all get the same settings.",
+        "description": "They all get the same settings.",
         "data": {
           "devices": "Devices"
         }
@@ -178,11 +188,13 @@
       }
     },
     "error": {
-      "no_devices": "Pick at least one device.",
+      "no_devices": "Pick at least one device, type, area, label or group.",
       "other_player": "For the media, pick a player this screen is about.",
       "also_device": "A device that takes part cannot also tell whether someone is home.",
       "half_window": "Fill in both times, or leave both empty.",
-      "one_kind": "Pick devices of the same kind."
+      "no_criteria": "Pick at least one type, area, floor, label or group.",
+      "nothing_matched": "No device matches this.",
+      "nothing_left": "Nothing would be left. Delete the whole selection instead."
     }
   },
   "entity": {
@@ -208,6 +220,9 @@
       },
       "next_action": {
         "name": "Next action"
+      },
+      "devices": {
+        "name": "Devices"
       }
     }
   },
@@ -267,6 +282,148 @@
         "fri": "Friday",
         "sat": "Saturday",
         "sun": "Sunday"
+      }
+    },
+    "device_type": {
+      "options": {
+        "light": "Lights",
+        "cover": "Covers",
+        "switch": "Switches",
+        "tv": "TVs",
+        "speaker": "Speakers"
+      }
+    },
+    "only_dark": {
+      "options": {
+        "yes": "Yes",
+        "no": "No"
+      }
+    }
+  },
+  "config_subentries": {
+    "selection": {
+      "entry_type": "Selection",
+      "initiate_flow": {
+        "user": "Add selection",
+        "reconfigure": "Adjust selection"
+      },
+      "step": {
+        "criteria": {
+          "title": "Which devices belong to it?",
+          "description": "If you combine kinds, all must match: Lights + Living room = the lights in the living room. New devices that match take part automatically.",
+          "data": {
+            "name": "Name",
+            "types": "Type",
+            "areas": "Area",
+            "floors": "Floor",
+            "labels": "Label",
+            "groups": "Group"
+          },
+          "data_description": {
+            "name": "Empty = SimBright makes one up.",
+            "types": "Without a type, all kinds take part. Gates, doors and windows are never picked automatically.",
+            "labels": "A label on the entity, its device or its area.",
+            "groups": "All members of the group take part."
+          }
+        },
+        "exceptions": {
+          "title": "Exceptions",
+          "description": "Found ({count}): {devices}\n\nLeave out what must not take part, especially a heater, cooking appliance, pump or anything else that should not run unattended.",
+          "data": {
+            "exclude": "Do not take part"
+          },
+          "data_description": {
+            "exclude": "Only for this selection. The device can still take part through another selection."
+          }
+        },
+        "settings": {
+          "title": "Settings of this selection",
+          "description": "Applies to: {devices}. Whatever you leave empty follows the general setting or what was learned.",
+          "data": {
+            "window_start": "Only between",
+            "window_end": "and",
+            "variation": "Variation in the times",
+            "max_on": "On for at most",
+            "follow_sun": "Follows the sun",
+            "only_dark": "Only when it is dark",
+            "brightness": "Fixed brightness",
+            "media": "Play this",
+            "source": "Source or app",
+            "volume": "Volume",
+            "on_entity": "Turn on through"
+          },
+          "data_description": {
+            "window_start": "Overrides the general hours.",
+            "window_end": "May be after midnight.",
+            "variation": "0 = exactly at the learned time, give or take some seconds.",
+            "max_on": "Each time it turns on.",
+            "follow_sun": "Learn: SimBright finds out by itself whether this device follows the sun or the clock.",
+            "only_dark": "Between sunset and sunrise.",
+            "brightness": "Empty = the learned brightness.",
+            "media": "First pick the same player, then a channel, playlist or file. It starts again when it ends.",
+            "source": "The name the player itself uses.",
+            "volume": "Empty = the learned volume.",
+            "on_entity": "Only needed if Home Assistant cannot turn the device on by itself. For example a script or a Wake on LAN switch."
+          }
+        },
+        "device": {
+          "title": "Which devices get something different?",
+          "description": "Currently with their own settings: {special}",
+          "data": {
+            "devices": "Devices"
+          }
+        },
+        "device_settings": {
+          "title": "Own settings",
+          "description": "Applies to: {devices}. Whatever you leave empty follows the general setting or what was learned.",
+          "data": {
+            "window_start": "Only between",
+            "window_end": "and",
+            "variation": "Variation in the times",
+            "max_on": "On for at most",
+            "follow_sun": "Follows the sun",
+            "only_dark": "Only when it is dark",
+            "brightness": "Fixed brightness",
+            "media": "Play this",
+            "source": "Source or app",
+            "volume": "Volume",
+            "on_entity": "Turn on through"
+          },
+          "data_description": {
+            "window_start": "Overrides the general hours.",
+            "window_end": "May be after midnight.",
+            "variation": "0 = exactly at the learned time, give or take some seconds.",
+            "max_on": "Each time it turns on.",
+            "follow_sun": "Learn: SimBright finds out by itself whether this device follows the sun or the clock.",
+            "only_dark": "Between sunset and sunrise.",
+            "brightness": "Empty = the learned brightness.",
+            "media": "First pick the same player, then a channel, playlist or file. It starts again when it ends.",
+            "source": "The name the player itself uses.",
+            "volume": "Empty = the learned volume.",
+            "on_entity": "Only needed if Home Assistant cannot turn the device on by itself. For example a script or a Wake on LAN switch."
+          }
+        },
+        "reconfigure": {
+          "title": "Adjust selection",
+          "menu_options": {
+            "criteria": "Which devices belong to it",
+            "exceptions": "Exceptions: what does not take part",
+            "settings": "Settings of this selection",
+            "device": "Exceptions: devices with their own settings"
+          }
+        }
+      },
+      "error": {
+        "no_devices": "Pick at least one device, type, area, label or group.",
+        "other_player": "For the media, pick a player this screen is about.",
+        "also_device": "A device that takes part cannot also tell whether someone is home.",
+        "half_window": "Fill in both times, or leave both empty.",
+        "no_criteria": "Pick at least one type, area, floor, label or group.",
+        "nothing_matched": "No device matches this.",
+        "nothing_left": "Nothing would be left. Delete the whole selection instead."
+      },
+      "abort": {
+        "reconfigure_successful": "The selection has been updated."
       }
     }
   }

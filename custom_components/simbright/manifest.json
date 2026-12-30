@@ -1,7 +1,7 @@
 {
   "domain": "simbright",
   "name": "SimBright",
-  "after_dependencies": ["media_player", "recorder", "sun"],
+  "after_dependencies": ["group", "media_player", "recorder", "sun"],
   "codeowners": ["@DaanOlbi"],
   "config_flow": true,
   "documentation": "https://github.com/DaanOlbi/simbright",
@@ -10,5 +10,5 @@
   "issue_tracker": "https://github.com/DaanOlbi/simbright/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.2.0"
+  "version": "0.3.0"
 }

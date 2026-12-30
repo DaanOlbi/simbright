@@ -25,6 +25,15 @@ CONF_FALLBACK = "fallback"
 CONF_WAKE = "wake"
 CONF_BEDTIME = "bedtime"
 
+CONF_TYPES = "types"
+CONF_AREAS = "areas"
+CONF_FLOORS = "floors"
+CONF_LABELS = "labels"
+CONF_GROUPS = "groups"
+CONF_EXCLUDE = "exclude"
+CONF_SETTINGS = "settings"
+CONF_NAME = "name"
+
 CONF_DEVICE_SETTINGS = "device_settings"
 CONF_MAX_ON = "max_on"
 CONF_FOLLOW_SUN = "follow_sun"
@@ -39,6 +48,8 @@ MATCH_ALL = "all"
 MATCH_ANY = "any"
 RETURN_OFF = "turn_off"
 RETURN_LEAVE = "leave"
+DARK_YES = "yes"
+DARK_NO = "no"
 SUN_LEARN = "learn"
 SUN_ALWAYS = "always"
 SUN_NEVER = "never"
@@ -72,7 +83,11 @@ AWAY_DOMAINS = [
     "schedule",
     "switch",
 ]
+DEVICE_TYPES = ["light", "cover", "switch", "tv", "speaker"]
+TV_CLASSES = ("tv", "projector")
+SUBENTRY_SELECTION = "selection"
 SAVE_DELAY = 300
+RECHECK_DELAY = 5
 
 SERVICE_PREVIEW = "preview"
 SERVICE_FORGET = "forget"

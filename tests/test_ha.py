@@ -79,7 +79,7 @@ async def house(hass, freezer, hass_storage):
     async def setup(learned=True, stored=None, **options):
         entry = MockConfigEntry(
             domain=DOMAIN,
-            version=2,
+            version=3,
             title="SimBright",
             options={
                 "devices": DEVICES,
@@ -343,7 +343,7 @@ async def test_config_and_options_flow(hass, house):
     flow = hass.config_entries.flow
     result = await flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
     result = await flow.async_configure(result["flow_id"], {"devices": []})
-    assert result["errors"] == {"devices": "no_devices"}
+    assert result["errors"] == {"base": "no_devices"}
     hass.states.async_set("switch.vakantie", "off")
     result = await flow.async_configure(
         result["flow_id"], {"devices": ["switch.vakantie"], "away_entities": ["switch.vakantie"]}
@@ -384,16 +384,18 @@ async def test_config_and_options_flow(hass, house):
 
     # Twee lampen tegelijk, daarna een tv.
     result = await menu("device")
-    wrong = await options.async_configure(
-        result["flow_id"], {"devices": ["light.living", "media_player.tv"]}
-    )
-    assert wrong["errors"] == {"devices": "one_kind"}
     result = await options.async_configure(
         result["flow_id"], {"devices": ["light.living", "light.keuken"]}
     )
     result = await options.async_configure(
         result["flow_id"],
-        {"variation": 0, "max_on": 120, "brightness": 40, "follow_sun": "never", "only_dark": True},
+        {
+            "variation": 0,
+            "max_on": 120,
+            "brightness": 40,
+            "follow_sun": "never",
+            "only_dark": "yes",
+        },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
@@ -414,7 +416,7 @@ async def test_config_and_options_flow(hass, house):
     # Alles terug op standaard wist de eigen instellingen.
     result = await menu("device")
     result = await options.async_configure(result["flow_id"], {"devices": ["light.keuken"]})
-    await options.async_configure(result["flow_id"], {"follow_sun": "learn", "only_dark": False})
+    await options.async_configure(result["flow_id"], {})
     await hass.async_block_till_done()
     assert set(entry.options["device_settings"]) == {"light.living", "media_player.tv"}
 
@@ -452,7 +454,7 @@ async def test_upgrade_from_0_1_0(hass, house):
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    assert entry.version == 2 and "players" not in entry.options
+    assert entry.version == 3 and "players" not in entry.options
     assert entry.options["device_settings"] == {"media_player.tv": {"volume": 15}}
     sim = entry.runtime_data
     assert sim.options["away_delay"] == 25 and sim.rules.variation == 8

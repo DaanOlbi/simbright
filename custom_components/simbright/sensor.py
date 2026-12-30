@@ -25,6 +25,7 @@ async def async_setup_entry(
             StatusSensor(entry, "status"),
             LearnedDaysSensor(entry, "learned_days"),
             NextActionSensor(entry, "next_action"),
+            DevicesSensor(entry, "devices"),
         ]
     )
 
@@ -89,6 +90,22 @@ class LearnedDaysSensor(SimBrightEntity, SensorEntity):
             "working_days": sum(day.day.weekday() not in free for day in days),
             "free_days": sum(day.day.weekday() in free for day in days),
         }
+
+
+class DevicesSensor(SimBrightEntity, SensorEntity):
+    """Hoeveel toestellen meedoen, en via welke keuze."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def native_value(self) -> int:
+        """Geef het aantal."""
+        return len(self.simulator.devices)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Geef per toestel de keuzes; leeg is één voor één gekozen."""
+        return {"devices": dict(self.simulator.chosen.origin)}
 
 
 class NextActionSensor(SimBrightEntity, SensorEntity):

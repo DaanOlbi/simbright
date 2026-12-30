@@ -20,7 +20,9 @@ async def test_history_is_imported(recorder_mock, enable_custom_integrations, ha
             await hass.async_block_till_done()
     await async_wait_recording_done(hass)
     freezer.move_to(start + timedelta(days=5, hours=12))
-    entry = MockConfigEntry(domain=DOMAIN, version=2, options={"devices": ["light.living"], "persons": []})
+    entry = MockConfigEntry(
+        domain=DOMAIN, version=3, options={"devices": ["light.living"], "persons": []}
+    )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()

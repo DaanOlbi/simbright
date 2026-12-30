@@ -17,12 +17,12 @@ from homeassistant.core import Event, EventStateChangedData, HomeAssistant, Stat
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
+from .const import TV_CLASSES
 from .habits import Entry, LearnedDay, Rules, learn_days, living_day
 from .presence import indicator_away, person_away
 
 _LOGGER = logging.getLogger(__name__)
 
-TV_CLASSES = ("tv", "projector")
 MEDIA_ON = ("on", "playing", "buffering")
 MEDIA_OFF = ("off", "standby")
 MEDIA_WAITING = ("idle", "paused")
@@ -98,9 +98,9 @@ class Learner:
         self.since: float | None = stored.get("since")
         self.simulated: list[list[float]] = stored.get("simulated", [])
         self.log: dict[str, list[Entry]] = {
+            # Ook wat nu niet meedoet: een groep of label kan straks weer kloppen.
             e: entries
             for e, entries in stored.get("log", {}).items()
-            if e in devices or e in self.sources
         }
         self.running_since: float | None = None
         self._changed = changed
@@ -202,6 +202,10 @@ class Learner:
         for entries in self.log.values():
             while len(entries) > 1 and entries[1][0] < oldest:
                 entries.pop(0)
+        for entity_id in list(self.log):
+            known = entity_id in self.devices or entity_id in self.sources
+            if self.devices and not known and self.log[entity_id][-1][0] < oldest:
+                del self.log[entity_id]
         self.simulated[:] = [span for span in self.simulated if span[1] > oldest]
 
     def mark_simulated(self, start: float, end: float) -> None:

@@ -6,6 +6,7 @@
     },
     "sensor": {
       "status": {"default": "mdi:home-search-outline", "state": {"simulating": "mdi:home-lightbulb"}},
+      "devices": {"default": "mdi:devices"},
       "learned_days": {"default": "mdi:calendar-check"},
       "next_action": {"default": "mdi:clock-outline"}
     }

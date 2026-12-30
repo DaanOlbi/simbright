@@ -2,7 +2,7 @@
 
 Integratie voor Home Assistant die leert hoe je je huis gebruikt, en dat nabootst als er niemand thuis is. Zo lijkt het huis bewoond.
 
-Je kiest zelf welke toestellen meedoen: lampen, rolluiken, tv's, speakers en schakelaars.
+Je kiest zelf welke lampen, rolluiken, tv's, speakers en schakelaars meedoen: per type, ruimte, verdieping, label of groep, of één voor één.
 
 ## Hoe het leert
 
@@ -37,13 +37,27 @@ Kopieer de map `custom_components/simbright` naar `config/custom_components/simb
 
 ## Instellen
 
-Alles gebeurt in de schermen van Home Assistant. Bij de installatie zie je de eerste drie schermen, met waarden die meestal goed zijn. Later kom je er via het tandwiel.
+Alles gebeurt in de schermen van Home Assistant. Bij de installatie maak je een eerste keuze en krijg je waarden die meestal goed zijn. Later pas je alles aan via het tandwiel.
 
-**Toestellen en bewoners**
+**Keuzes**
+
+Een keuze is een verzameling toestellen met eigen uitzonderingen. Voeg er zoveel toe als je wilt met **Keuze toevoegen** op de pagina van de integratie.
+
+- **Wat hoort erbij:** type (lampen, rolluiken, schakelaars, tv's, speakers), ruimte, verdieping, label of groep. Kies je verschillende soorten, dan moet alles kloppen: Lampen + Living = de lampen in de living.
+- **Wat doet niet mee:** je ziet welke toestellen gevonden zijn en vinkt aan wat wegblijft.
+- **Wat is er anders:** instellingen voor de hele keuze, en via het tandwiel ook voor één of meer toestellen erin.
+
+Een nieuw toestel dat voldoet, doet vanzelf mee. Van een groep doen alle leden mee.
+
+Zit een toestel in meer dan één keuze, dan gelden de instellingen van de kleinste keuze eerst. Eigen instellingen van een toestel gaan altijd voor. Uitzonderen geldt enkel binnen die ene keuze.
+
+Garagepoorten, poorten, deuren en ramen kiest SimBright nooit vanzelf. Je kunt ze enkel als los toestel toevoegen.
+
+**Losse toestellen en bewoners**
 
 | Instelling | Standaard |
 |---|---|
-| Toestellen die meedoen | |
+| Losse toestellen die altijd meedoen | |
 | Bewoners: allemaal weg = niemand thuis | |
 | Alarm, vakantieschakelaar, agenda ...: aan = niemand thuis | |
 
@@ -70,7 +84,7 @@ Alles gebeurt in de schermen van Home Assistant. Bij de installatie zie je de ee
 | Begin van een dag (voor wie 's nachts werkt) | 4 uur |
 | Gewone avond zolang er niets geleerd is, met opstaan en slapengaan | aan, 7 en 23 uur |
 
-**Eén of meer toestellen apart instellen**
+**Instellingen per keuze en per toestel**
 
 | Instelling | Lamp | Rolluik | Schakelaar | Tv of speaker |
 |---|---|---|---|---|
@@ -96,6 +110,7 @@ Kies geen schakelaar van een verwarmingstoestel, kooktoestel, pomp of iets ander
 | Automatisch starten | Uit: enkel zelf starten |
 | Status | Leert (nog te weinig bruikbare dagen), Klaar, of Bootst na. De attributen tonen welke toestellen niet volgden |
 | Geleerde dagen | Aantal bruikbare dagen |
+| Toestellen | Hoeveel er meedoen; de attributen tonen welke, en via welke keuze |
 | Volgende actie | Wanneer en welk toestel |
 
 Start je de simulatie terwijl je thuis bent, dan gaat binnen de ingestelde spreiding (2 minuten) uit wat volgens de nagebootste dag niet aan hoort te zijn.
